@@ -28,13 +28,13 @@ import MyBookings from "./pages/MyBookings";
 import UserProfile from "./pages/UserProfile";
 
 // =========================================================
-// ADMIN / USER MANAGEMENT
+// USER / ADMIN MANAGEMENT
 // =========================================================
 
 import Users from "./pages/Users";
 
 // =========================================================
-// USER AUTH PAGES
+// USER AUTH
 // =========================================================
 
 import Login from "./pages/Login";
@@ -49,207 +49,184 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminEvents from "./pages/admin/AdminEvents";
 import AdminBookings from "./pages/admin/AdminBookings";
+import AdminProfile from "./pages/admin/AdminProfile";
 
+// =========================================================
+// STORAGE KEYS
+// =========================================================
+
+const USER_STORAGE_KEY = "loggedInUser";
+const ADMIN_STORAGE_KEY = "loggedInAdmin";
 
 // =========================================================
 // GET LOGGED-IN USER
 // =========================================================
 
 function getLoggedInUser() {
-
-  const savedUser =
-    localStorage.getItem("loggedInUser");
+  const savedUser = localStorage.getItem(USER_STORAGE_KEY);
 
   if (!savedUser) {
     return null;
   }
 
   try {
-
     const user = JSON.parse(savedUser);
 
+    // -------------------------------------------------------
+    // INVALID USER
+    // -------------------------------------------------------
+
     if (!user || !user.id) {
-
-      localStorage.removeItem(
-        "loggedInUser"
-      );
-
+      localStorage.removeItem(USER_STORAGE_KEY);
       return null;
     }
+
+    // -------------------------------------------------------
+    // NORMALIZE ROLE
+    // -------------------------------------------------------
 
     const role =
       typeof user.role === "string"
         ? user.role.trim().toUpperCase()
         : "USER";
 
-
     // -------------------------------------------------------
-    // ADMIN MUST NOT BE STORED AS NORMAL USER
+    // ADMIN MUST NOT USE USER SESSION
     // -------------------------------------------------------
 
     if (role === "ADMIN") {
-
-      localStorage.removeItem(
-        "loggedInUser"
-      );
-
+      localStorage.removeItem(USER_STORAGE_KEY);
       return null;
     }
 
+    // -------------------------------------------------------
+    // NORMAL USER
+    // -------------------------------------------------------
 
     return {
       ...user,
       role: "USER",
     };
-
   } catch (error) {
+    console.error("Invalid logged-in user:", error);
 
-    console.error(
-      "Invalid logged-in user:",
-      error
-    );
-
-    localStorage.removeItem(
-      "loggedInUser"
-    );
+    localStorage.removeItem(USER_STORAGE_KEY);
 
     return null;
   }
 }
-
 
 // =========================================================
 // GET LOGGED-IN ADMIN
 // =========================================================
 
 function getLoggedInAdmin() {
-
   const savedAdmin =
-    localStorage.getItem("loggedInAdmin");
+    localStorage.getItem(ADMIN_STORAGE_KEY);
 
   if (!savedAdmin) {
     return null;
   }
 
   try {
-
     const admin = JSON.parse(savedAdmin);
 
+    // -------------------------------------------------------
+    // INVALID ADMIN
+    // -------------------------------------------------------
+
     if (!admin || !admin.id) {
-
-      localStorage.removeItem(
-        "loggedInAdmin"
-      );
-
+      localStorage.removeItem(ADMIN_STORAGE_KEY);
       return null;
     }
+
+    // -------------------------------------------------------
+    // GET ROLE
+    // -------------------------------------------------------
 
     const role =
       typeof admin.role === "string"
         ? admin.role.trim().toUpperCase()
         : "";
 
-
     // -------------------------------------------------------
-    // ONLY ADMIN ROLE CAN USE ADMIN SESSION
+    // ADMIN ROLE REQUIRED
     // -------------------------------------------------------
 
     if (role !== "ADMIN") {
-
-      localStorage.removeItem(
-        "loggedInAdmin"
-      );
-
+      localStorage.removeItem(ADMIN_STORAGE_KEY);
       return null;
     }
 
+    // -------------------------------------------------------
+    // RETURN ADMIN
+    // -------------------------------------------------------
 
     return {
       ...admin,
       role: "ADMIN",
     };
-
   } catch (error) {
-
     console.error(
       "Invalid logged-in admin:",
       error
     );
 
-    localStorage.removeItem(
-      "loggedInAdmin"
-    );
+    localStorage.removeItem(ADMIN_STORAGE_KEY);
 
     return null;
   }
 }
-
 
 // =========================================================
 // APP CONTENT
 // =========================================================
 
 function AppContent() {
-
   const location = useLocation();
 
-
   // =======================================================
-  // USER STATE
-  // =======================================================
-
-  const [
-    loggedInUser,
-    setLoggedInUser
-  ] = useState(
-    getLoggedInUser
-  );
-
-
-  // =======================================================
-  // ADMIN STATE
+  // AUTH STATE
   // =======================================================
 
-  const [
-    loggedInAdmin,
-    setLoggedInAdmin
-  ] = useState(
-    getLoggedInAdmin
-  );
+  const [loggedInUser, setLoggedInUser] =
+    useState(() => getLoggedInUser());
 
+  const [loggedInAdmin, setLoggedInAdmin] =
+    useState(() => getLoggedInAdmin());
 
   // =======================================================
-  // AUTH CHANGE LISTENER
+  // REFRESH AUTH STATE
   // =======================================================
 
   useEffect(() => {
-
     const refreshAuthState = () => {
+      const user = getLoggedInUser();
+      const admin = getLoggedInAdmin();
 
-      setLoggedInUser(
-        getLoggedInUser()
-      );
-
-      setLoggedInAdmin(
-        getLoggedInAdmin()
-      );
-
+      setLoggedInUser(user);
+      setLoggedInAdmin(admin);
     };
 
-
+    // User login/logout
     window.addEventListener(
       "authChange",
       refreshAuthState
     );
 
+    // Admin login/logout
     window.addEventListener(
       "adminAuthChange",
       refreshAuthState
     );
 
+    // Storage changes
+    window.addEventListener(
+      "storage",
+      refreshAuthState
+    );
 
     return () => {
-
       window.removeEventListener(
         "authChange",
         refreshAuthState
@@ -260,18 +237,18 @@ function AppContent() {
         refreshAuthState
       );
 
+      window.removeEventListener(
+        "storage",
+        refreshAuthState
+      );
     };
-
   }, []);
-
 
   // =======================================================
   // CURRENT PATH
   // =======================================================
 
-  const currentPath =
-    location.pathname;
-
+  const currentPath = location.pathname;
 
   // =======================================================
   // USER AUTH PAGE
@@ -281,14 +258,12 @@ function AppContent() {
     currentPath === "/login" ||
     currentPath === "/register";
 
-
   // =======================================================
   // ADMIN LOGIN PAGE
   // =======================================================
 
   const isAdminLoginPage =
     currentPath === "/admin/login";
-
 
   // =======================================================
   // ADMIN PAGE
@@ -298,9 +273,8 @@ function AppContent() {
     currentPath === "/admin" ||
     currentPath.startsWith("/admin/");
 
-
   // =======================================================
-  // SHOW USER NAVBAR
+  // SHOW NORMAL NAVBAR
   // =======================================================
 
   const showNavbar =
@@ -308,440 +282,352 @@ function AppContent() {
     !isAdminLoginPage &&
     !isAdminPage;
 
-
-  // =========================================================
+  // =======================================================
   // APPLICATION
-  // =========================================================
+  // =======================================================
 
   return (
     <>
-
-      {/* =====================================================
+      {/* ===================================================
           USER NAVBAR
-
-          IMPORTANT:
-          User Management is NOT added here.
-
-          Normal users can see:
-          Home
-          Events
-          My Bookings
-          My Profile
-          Logout
-      ===================================================== */}
+      =================================================== */}
 
       {showNavbar && <Navbar />}
 
-
-      {/* =====================================================
+      {/* ===================================================
           ROUTES
-      ===================================================== */}
+      =================================================== */}
 
       <Routes>
 
-
-        {/* ===================================================
+        {/* =================================================
             USER LOGIN
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/login"
           element={
-
             loggedInAdmin ? (
-
               <Navigate
                 to="/admin"
                 replace
               />
-
             ) : loggedInUser ? (
-
               <Navigate
                 to="/"
                 replace
               />
-
             ) : (
-
               <Login />
-
             )
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             USER REGISTER
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/register"
           element={
-
             loggedInAdmin ? (
-
               <Navigate
                 to="/admin"
                 replace
               />
-
             ) : loggedInUser ? (
-
               <Navigate
                 to="/"
                 replace
               />
-
             ) : (
-
               <Register />
-
             )
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             HOME
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/"
           element={
-
             <ProtectedRoute>
               <Home />
             </ProtectedRoute>
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             EVENTS
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/events"
           element={
-
             <ProtectedRoute>
               <Events />
             </ProtectedRoute>
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             SEAT SELECTION
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/events/:eventId/seats"
           element={
-
             <ProtectedRoute>
               <SeatSelection />
             </ProtectedRoute>
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             ALTERNATIVE SEAT ROUTE
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/seats/:eventId"
           element={
-
             <ProtectedRoute>
               <SeatSelection />
             </ProtectedRoute>
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             BOOKING
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/booking"
           element={
-
             <ProtectedRoute>
               <Booking />
             </ProtectedRoute>
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             MY BOOKINGS
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/bookings"
           element={
-
             <ProtectedRoute>
               <MyBookings />
             </ProtectedRoute>
-
           }
         />
 
-
-        {/* ===================================================
-            NORMAL USER PROFILE
-
-            IMPORTANT:
-            This is the profile that normal users can access.
-
-            URL:
-            /profile/:userId
-        =================================================== */}
+        {/* =================================================
+            USER PROFILE
+        ================================================= */}
 
         <Route
           path="/profile/:userId"
           element={
-
             <ProtectedRoute>
               <UserProfile />
             </ProtectedRoute>
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             ADMIN USER MANAGEMENT
-
-            IMPORTANT:
-            /users is ADMIN ONLY.
-
-            Normal users cannot access this page.
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/users"
           element={
-
             <AdminRoute>
               <Users />
             </AdminRoute>
-
           }
         />
 
-
-        {/* ===================================================
-            ADMIN USER PROFILE
-
-            This is the profile opened from the Admin
-            User Management page.
-
-            URL:
-            /users/:userId
-
-            ADMIN ONLY.
-        =================================================== */}
+        {/* =================================================
+            ADMIN VIEW USER
+        ================================================= */}
 
         <Route
           path="/users/:userId"
           element={
-
             <AdminRoute>
               <UserProfile />
             </AdminRoute>
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             ADMIN LOGIN
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/admin/login"
           element={
-
             loggedInAdmin ? (
-
               <Navigate
                 to="/admin"
                 replace
               />
-
             ) : loggedInUser ? (
-
               <Navigate
                 to="/"
                 replace
               />
-
             ) : (
-
               <AdminLogin />
-
             )
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             ADMIN DASHBOARD
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/admin"
           element={
-
             <AdminRoute>
               <AdminDashboard />
             </AdminRoute>
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             ADMIN USERS
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/admin/users"
           element={
-
             <AdminRoute>
               <AdminUsers />
             </AdminRoute>
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             ADMIN EVENTS
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/admin/events"
           element={
-
             <AdminRoute>
               <AdminEvents />
             </AdminRoute>
-
           }
         />
 
-
-        {/* ===================================================
+        {/* =================================================
             ADMIN BOOKINGS
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/admin/bookings"
           element={
-
             <AdminRoute>
               <AdminBookings />
             </AdminRoute>
-
           }
         />
 
+        {/* =================================================
+            ADMIN PROFILE
+            IMPORTANT:
+            No :userId is required anymore.
+            AdminProfile gets the ID from loggedInAdmin.
+        ================================================= */}
 
-        {/* ===================================================
+        <Route
+          path="/admin/profile"
+          element={
+            <AdminRoute>
+              <AdminProfile />
+            </AdminRoute>
+          }
+        />
+
+        {/* =================================================
+            OPTIONAL ADMIN PROFILE WITH ID
+            This also works if you ever navigate to:
+
+            /admin/profile/5
+        ================================================= */}
+
+        <Route
+          path="/admin/profile/:userId"
+          element={
+            <AdminRoute>
+              <AdminProfile />
+            </AdminRoute>
+          }
+        />
+
+        {/* =================================================
             UNKNOWN ADMIN ROUTE
-        =================================================== */}
+        ================================================= */}
 
         <Route
           path="/admin/*"
           element={
-
             <AdminRoute>
-
               <Navigate
                 to="/admin"
                 replace
               />
-
             </AdminRoute>
-
           }
         />
 
-
-        {/* ===================================================
-            UNKNOWN ROUTE
-        =================================================== */}
+        {/* =================================================
+            UNKNOWN NORMAL ROUTE
+        ================================================= */}
 
         <Route
           path="*"
           element={
-
             loggedInAdmin ? (
-
               <Navigate
                 to="/admin"
                 replace
               />
-
             ) : loggedInUser ? (
-
               <Navigate
                 to="/"
                 replace
               />
-
             ) : (
-
               <Navigate
                 to="/login"
                 replace
               />
-
             )
-
           }
         />
 
       </Routes>
-
     </>
   );
 }
-
 
 // =========================================================
 // MAIN APP
 // =========================================================
 
 function App() {
-
   return (
-
     <BrowserRouter>
-
       <AppContent />
-
     </BrowserRouter>
-
   );
 }
-
 
 // =========================================================
 // EXPORT

@@ -1,26 +1,43 @@
-import { useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+
 import "../../styles/AdminDashboard.css";
 
-function AdminDashboard() {
 
+/* =========================================================
+   ADMIN DASHBOARD
+   ========================================================= */
+
+function AdminDashboard() {
   const navigate = useNavigate();
 
-  // =========================================================
-  // API URLS
-  // =========================================================
 
-  const USERS_API = "http://localhost:8080/users";
-  const EVENTS_API = "http://localhost:8080/events";
-  const BOOKINGS_API = "http://localhost:8080/bookings";
+  /* =========================================================
+     API URLS
+     ========================================================= */
 
-  // =========================================================
-  // GET ADMIN FROM LOCAL STORAGE
-  // =========================================================
+  const USERS_API =
+    "http://localhost:8080/users";
 
-  const getAdminFromStorage = () => {
+  const EVENTS_API =
+    "http://localhost:8080/events";
 
+  const BOOKINGS_API =
+    "http://localhost:8080/bookings";
+
+
+  /* =========================================================
+     GET ADMIN FROM LOCAL STORAGE
+     ========================================================= */
+
+  const getAdminFromStorage = useCallback(() => {
     const savedAdmin =
       localStorage.getItem("loggedInAdmin");
 
@@ -29,17 +46,26 @@ function AdminDashboard() {
     }
 
     try {
-
       const adminData =
         JSON.parse(savedAdmin);
 
       const role =
         typeof adminData?.role === "string"
-          ? adminData.role.trim().toUpperCase()
+          ? adminData.role
+              .trim()
+              .toUpperCase()
           : "";
 
-      if (!adminData?.id || role !== "ADMIN") {
+      /*
+       * Admin must have:
+       * 1. id
+       * 2. ADMIN role
+       */
 
+      if (
+        !adminData?.id ||
+        role !== "ADMIN"
+      ) {
         localStorage.removeItem(
           "loggedInAdmin"
         );
@@ -51,9 +77,7 @@ function AdminDashboard() {
         ...adminData,
         role: "ADMIN",
       };
-
     } catch (error) {
-
       console.error(
         "Invalid admin session:",
         error
@@ -65,28 +89,33 @@ function AdminDashboard() {
 
       return null;
     }
-  };
+  }, []);
 
-  // =========================================================
-  // ADMIN
-  // =========================================================
 
-  const [admin] = useState(
+  /* =========================================================
+     ADMIN STATE
+     ========================================================= */
+
+  const [admin, setAdmin] = useState(
     getAdminFromStorage
   );
 
-  // =========================================================
-  // DATA
-  // =========================================================
+
+  /* =========================================================
+     DATA STATE
+     ========================================================= */
 
   const [users, setUsers] = useState([]);
+
+  const [events, setEvents] = useState([]);
 
   const [bookings, setBookings] =
     useState([]);
 
-  // =========================================================
-  // STATE
-  // =========================================================
+
+  /* =========================================================
+     UI STATE
+     ========================================================= */
 
   const [loading, setLoading] =
     useState(true);
@@ -97,349 +126,175 @@ function AdminDashboard() {
   const [error, setError] =
     useState("");
 
-  // =========================================================
-  // STATISTICS
-  // =========================================================
 
-  const [stats, setStats] = useState({
-    totalUsers: 0,
-    totalEvents: 0,
-    totalBookings: 0,
-    totalRevenue: 0,
-  });
+  /* =========================================================
+     STATISTICS
+     ========================================================= */
 
-  // =========================================================
-  // ERROR MESSAGE HELPER
-  // =========================================================
+  const stats = useMemo(() => {
+    const totalRevenue =
+      bookings.reduce(
+        (total, booking) => {
+          const amount = Number(
+            booking?.totalAmount ??
+              booking?.amount ??
+              booking?.totalPrice ??
+              booking?.price ??
+              0
+          );
 
-  const getErrorMessage = (
-    error,
-    defaultMessage
-  ) => {
+          if (
+            Number.isFinite(amount)
+          ) {
+            return total + amount;
+          }
 
-    if (error?.response) {
+          return total;
+        },
+        0
+      );
 
-      const data =
-        error.response.data;
+    return {
+      totalUsers: users.length,
 
-      if (typeof data === "string") {
-        return data;
+      totalEvents: events.length,
+
+      totalBookings:
+        bookings.length,
+
+      totalRevenue,
+    };
+  }, [
+    users,
+    events,
+    bookings,
+  ]);
+
+
+  /* =========================================================
+     ERROR MESSAGE HELPER
+     ========================================================= */
+
+  const getErrorMessage = useCallback(
+    (
+      error,
+      defaultMessage
+    ) => {
+      if (error?.response) {
+        const data =
+          error.response.data;
+
+        if (
+          typeof data === "string"
+        ) {
+          return data;
+        }
+
+        if (data?.message) {
+          return data.message;
+        }
+
+        if (data?.error) {
+          return data.error;
+        }
+
+        return defaultMessage;
       }
 
-      if (data?.message) {
-        return data.message;
-      }
-
-      if (data?.error) {
-        return data.error;
+      if (error?.request) {
+        return (
+          "Unable to connect to Spring Boot backend. " +
+          "Make sure the backend is running on port 8080."
+        );
       }
 
       return defaultMessage;
-    }
+    },
+    []
+  );
 
-    if (error?.request) {
 
-      return (
-        "Unable to connect to Spring Boot backend. " +
-        "Make sure the backend is running on port 8080."
-      );
-    }
+  /* =========================================================
+     EXTRACT ARRAY FROM API RESPONSE
+     ========================================================= */
 
-    return defaultMessage;
-  };
-
-  // =========================================================
-  // CALCULATE REVENUE
-  // =========================================================
-
-  const calculateRevenue = (
-    bookingList
-  ) => {
-
-    if (!Array.isArray(bookingList)) {
-      return 0;
-    }
-
-    return bookingList.reduce(
-      (total, booking) => {
-
-        const amount = Number(
-          booking?.totalAmount ??
-          booking?.amount ??
-          booking?.totalPrice ??
-          booking?.price ??
-          0
-        );
-
-        return (
-          total +
-          (
-            Number.isFinite(amount)
-              ? amount
-              : 0
-          )
-        );
-      },
-      0
-    );
-  };
-
-  // =========================================================
-  // LOAD DASHBOARD
-  // =========================================================
-
-  const loadDashboard = async (
-    isRefresh = false
-  ) => {
-
-    try {
-
-      if (isRefresh) {
-        setRefreshing(true);
-      }
-
-      setError("");
-
-      // =====================================================
-      // CALL ALL APIs
-      // =====================================================
-
-      const results =
-        await Promise.allSettled([
-
-          axios.get(USERS_API),
-
-          axios.get(EVENTS_API),
-
-          axios.get(BOOKINGS_API),
-
-        ]);
-
-      // =====================================================
-      // USERS
-      // =====================================================
-
-      let usersData = [];
-
+  const extractArray = useCallback(
+    (response) => {
       if (
-        results[0].status ===
-        "fulfilled"
-      ) {
-
-        const response =
-          results[0].value;
-
-        usersData =
-          Array.isArray(response.data)
-            ? response.data
-            : [];
-
-        console.log(
-          "USERS API RESPONSE:",
-          response.data
-        );
-
-      } else {
-
-        console.error(
-          "Users API error:",
-          results[0].reason
-        );
-      }
-
-      // =====================================================
-      // EVENTS
-      // =====================================================
-
-      let eventsData = [];
-
-      if (
-        results[1].status ===
-        "fulfilled"
-      ) {
-
-        const response =
-          results[1].value;
-
-        console.log(
-          "EVENTS API RESPONSE:",
-          response.data
-        );
-
-        eventsData =
-          Array.isArray(response.data)
-            ? response.data
-            : [];
-
-      } else {
-
-        console.error(
-          "Events API error:",
-          results[1].reason
-        );
-      }
-
-      // =====================================================
-      // BOOKINGS
-      // =====================================================
-
-      let bookingsData = [];
-
-      if (
-        results[2].status ===
-        "fulfilled"
-      ) {
-
-        const response =
-          results[2].value;
-
-        console.log(
-          "BOOKINGS API RESPONSE:",
-          response.data
-        );
-
-        bookingsData =
-          Array.isArray(response.data)
-            ? response.data
-            : [];
-
-      } else {
-
-        console.error(
-          "Bookings API error:",
-          results[2].reason
-        );
-      }
-
-      // =====================================================
-      // SAVE USERS
-      // =====================================================
-
-      setUsers(usersData);
-
-      // =====================================================
-      // SAVE BOOKINGS
-      // =====================================================
-
-      setBookings(bookingsData);
-
-      // =====================================================
-      // CALCULATE REVENUE
-      // =====================================================
-
-      const revenue =
-        calculateRevenue(
-          bookingsData
-        );
-
-      // =====================================================
-      // UPDATE STATISTICS
-      // =====================================================
-
-      setStats({
-        totalUsers:
-          usersData.length,
-
-        totalEvents:
-          eventsData.length,
-
-        totalBookings:
-          bookingsData.length,
-
-        totalRevenue:
-          revenue,
-      });
-
-      // =====================================================
-      // CHECK FAILED REQUESTS
-      // =====================================================
-
-      const failedRequests =
-        results.filter(
-          (result) =>
-            result.status ===
-            "rejected"
-        );
-
-      if (
-        failedRequests.length === 3
-      ) {
-
-        setError(
-          getErrorMessage(
-            failedRequests[0].reason,
-            "Unable to load dashboard data."
-          )
-        );
-
-      } else if (
-        failedRequests.length > 0
-      ) {
-
-        setError(
-          "Some dashboard information could not be loaded."
-        );
-      }
-
-    } catch (error) {
-
-      console.error(
-        "Dashboard loading error:",
-        error
-      );
-
-      setError(
-        getErrorMessage(
-          error,
-          "Unable to load dashboard."
+        Array.isArray(
+          response?.data
         )
-      );
+      ) {
+        return response.data;
+      }
 
-    } finally {
+      if (
+        Array.isArray(
+          response?.data?.content
+        )
+      ) {
+        return response.data.content;
+      }
 
-      setLoading(false);
+      if (
+        Array.isArray(
+          response?.data?.data
+        )
+      ) {
+        return response.data.data;
+      }
 
-      setRefreshing(false);
-    }
-  };
+      return [];
+    },
+    []
+  );
 
-  // =========================================================
-  // INITIAL DASHBOARD LOAD
-  // =========================================================
-  // IMPORTANT:
-  // API request is started inside the effect.
-  // State updates happen after the async request resolves.
-  // This avoids the React cascading-render warning.
-  // =========================================================
 
-  useEffect(() => {
+  /* =========================================================
+     LOAD DASHBOARD DATA
+     
+     IMPORTANT:
+     This function does NOT update loading state
+     before the API request begins.
+     
+     This avoids the React cascading-render warning
+     when the function is triggered by useEffect.
+     ========================================================= */
 
-    let cancelled = false;
-
-    const fetchDashboard = async () => {
-
-      try {
-
-        setError("");
-
+  const fetchDashboardData =
+    useCallback(
+      async (signal) => {
         const results =
           await Promise.allSettled([
+            axios.get(
+              USERS_API,
+              { signal }
+            ),
 
-            axios.get(USERS_API),
+            axios.get(
+              EVENTS_API,
+              { signal }
+            ),
 
-            axios.get(EVENTS_API),
-
-            axios.get(BOOKINGS_API),
-
+            axios.get(
+              BOOKINGS_API,
+              { signal }
+            ),
           ]);
 
-        if (cancelled) {
-          return;
+        /*
+         * If component was unmounted,
+         * don't process the response.
+         */
+
+        if (signal?.aborted) {
+          return null;
         }
 
-        // ===================================================
-        // USERS
-        // ===================================================
+
+        /* =====================================================
+           USERS
+           ===================================================== */
 
         let usersData = [];
 
@@ -447,25 +302,21 @@ function AdminDashboard() {
           results[0].status ===
           "fulfilled"
         ) {
-
           usersData =
-            Array.isArray(
-              results[0].value.data
-            )
-              ? results[0].value.data
-              : [];
-
+            extractArray(
+              results[0].value
+            );
         } else {
-
           console.error(
             "Users API error:",
             results[0].reason
           );
         }
 
-        // ===================================================
-        // EVENTS
-        // ===================================================
+
+        /* =====================================================
+           EVENTS
+           ===================================================== */
 
         let eventsData = [];
 
@@ -473,25 +324,21 @@ function AdminDashboard() {
           results[1].status ===
           "fulfilled"
         ) {
-
           eventsData =
-            Array.isArray(
-              results[1].value.data
-            )
-              ? results[1].value.data
-              : [];
-
+            extractArray(
+              results[1].value
+            );
         } else {
-
           console.error(
             "Events API error:",
             results[1].reason
           );
         }
 
-        // ===================================================
-        // BOOKINGS
-        // ===================================================
+
+        /* =====================================================
+           BOOKINGS
+           ===================================================== */
 
         let bookingsData = [];
 
@@ -499,60 +346,21 @@ function AdminDashboard() {
           results[2].status ===
           "fulfilled"
         ) {
-
           bookingsData =
-            Array.isArray(
-              results[2].value.data
-            )
-              ? results[2].value.data
-              : [];
-
+            extractArray(
+              results[2].value
+            );
         } else {
-
           console.error(
             "Bookings API error:",
             results[2].reason
           );
         }
 
-        // ===================================================
-        // SAVE DATA
-        // ===================================================
 
-        setUsers(usersData);
-
-        setBookings(bookingsData);
-
-        // ===================================================
-        // REVENUE
-        // ===================================================
-
-        const revenue =
-          calculateRevenue(
-            bookingsData
-          );
-
-        // ===================================================
-        // STATISTICS
-        // ===================================================
-
-        setStats({
-          totalUsers:
-            usersData.length,
-
-          totalEvents:
-            eventsData.length,
-
-          totalBookings:
-            bookingsData.length,
-
-          totalRevenue:
-            revenue,
-        });
-
-        // ===================================================
-        // FAILED REQUESTS
-        // ===================================================
+        /* =====================================================
+           FAILED REQUESTS
+           ===================================================== */
 
         const failedRequests =
           results.filter(
@@ -561,116 +369,349 @@ function AdminDashboard() {
               "rejected"
           );
 
-        if (
-          failedRequests.length === 3
-        ) {
 
-          setError(
+        let dashboardError = "";
+
+
+        if (
+          failedRequests.length ===
+          3
+        ) {
+          dashboardError =
             getErrorMessage(
               failedRequests[0].reason,
               "Unable to load dashboard data."
-            )
-          );
-
+            );
         } else if (
-          failedRequests.length > 0
+          failedRequests.length >
+          0
         ) {
-
-          setError(
-            "Some dashboard information could not be loaded."
-          );
+          dashboardError =
+            "Some dashboard information could not be loaded.";
         }
 
-      } catch (error) {
 
-        if (cancelled) {
+        return {
+          users: usersData,
+
+          events: eventsData,
+
+          bookings: bookingsData,
+
+          error: dashboardError,
+        };
+      },
+      [
+        extractArray,
+        getErrorMessage,
+      ]
+    );
+
+
+  /* =========================================================
+     INITIAL DASHBOARD LOAD
+     
+     setTimeout moves the actual state-changing work
+     outside the synchronous effect execution.
+     
+     This prevents the React warning:
+     
+     "Calling setState synchronously within an effect
+     can trigger cascading renders"
+     ========================================================= */
+
+  useEffect(() => {
+    let mounted = true;
+
+    const controller =
+      new AbortController();
+
+    const timer = setTimeout(
+      async () => {
+        try {
+          const result =
+            await fetchDashboardData(
+              controller.signal
+            );
+
+          if (
+            !mounted ||
+            !result
+          ) {
+            return;
+          }
+
+          setUsers(
+            result.users
+          );
+
+          setEvents(
+            result.events
+          );
+
+          setBookings(
+            result.bookings
+          );
+
+          setError(
+            result.error
+          );
+        } catch (error) {
+          if (
+            !mounted ||
+            controller.signal.aborted
+          ) {
+            return;
+          }
+
+          console.error(
+            "Dashboard loading error:",
+            error
+          );
+
+          setError(
+            getErrorMessage(
+              error,
+              "Unable to load dashboard."
+            )
+          );
+        } finally {
+          if (mounted) {
+            setLoading(false);
+          }
+        }
+      },
+      0
+    );
+
+    return () => {
+      mounted = false;
+
+      controller.abort();
+
+      clearTimeout(timer);
+    };
+  }, [
+    fetchDashboardData,
+    getErrorMessage,
+  ]);
+
+
+  /* =========================================================
+     ADMIN AUTH CHANGE LISTENER
+     ========================================================= */
+
+  useEffect(() => {
+    const handleAdminAuthChange =
+      () => {
+        const updatedAdmin =
+          getAdminFromStorage();
+
+        setAdmin(updatedAdmin);
+
+        if (!updatedAdmin) {
+          navigate(
+            "/admin/login",
+            {
+              replace: true,
+            }
+          );
+        }
+      };
+
+
+    window.addEventListener(
+      "adminAuthChange",
+      handleAdminAuthChange
+    );
+
+    window.addEventListener(
+      "storage",
+      handleAdminAuthChange
+    );
+
+
+    return () => {
+      window.removeEventListener(
+        "adminAuthChange",
+        handleAdminAuthChange
+      );
+
+      window.removeEventListener(
+        "storage",
+        handleAdminAuthChange
+      );
+    };
+  }, [
+    getAdminFromStorage,
+    navigate,
+  ]);
+
+
+  /* =========================================================
+     REFRESH DASHBOARD
+     ========================================================= */
+
+  const handleRefresh =
+    async () => {
+      if (refreshing) {
+        return;
+      }
+
+      const controller =
+        new AbortController();
+
+      try {
+        setRefreshing(true);
+
+        setError("");
+
+        const result =
+          await fetchDashboardData(
+            controller.signal
+          );
+
+        if (!result) {
           return;
         }
 
+        setUsers(
+          result.users
+        );
+
+        setEvents(
+          result.events
+        );
+
+        setBookings(
+          result.bookings
+        );
+
+        setError(
+          result.error
+        );
+      } catch (error) {
         console.error(
-          "Dashboard loading error:",
+          "Dashboard refresh error:",
           error
         );
 
         setError(
           getErrorMessage(
             error,
-            "Unable to load dashboard."
+            "Unable to refresh dashboard."
           )
         );
-
       } finally {
-
-        if (!cancelled) {
-          setLoading(false);
-        }
+        setRefreshing(false);
       }
     };
 
-    fetchDashboard();
 
-    return () => {
-      cancelled = true;
-    };
+  /* =========================================================
+     ADMIN LOGOUT
+     ========================================================= */
 
-  }, []);
+  const handleAdminLogout =
+    () => {
+      const confirmLogout =
+        window.confirm(
+          "Are you sure you want to logout from the admin panel?"
+        );
 
-  // =========================================================
-  // LOGOUT
-  // =========================================================
+      if (!confirmLogout) {
+        return;
+      }
 
-  const handleAdminLogout = () => {
-
-    const confirmLogout =
-      window.confirm(
-        "Are you sure you want to logout from the admin panel?"
+      localStorage.removeItem(
+        "loggedInAdmin"
       );
 
-    if (!confirmLogout) {
-      return;
-    }
+      setAdmin(null);
 
-    localStorage.removeItem(
-      "loggedInAdmin"
-    );
+      window.dispatchEvent(
+        new Event(
+          "adminAuthChange"
+        )
+      );
 
-    window.dispatchEvent(
-      new Event("adminAuthChange")
-    );
+      navigate(
+        "/admin/login",
+        {
+          replace: true,
+        }
+      );
+    };
 
-    navigate(
-      "/admin/login",
-      {
-        replace: true,
+
+  /* =========================================================
+     ADMIN PROFILE
+     ========================================================= */
+
+  const handleAdminProfile =
+    () => {
+      navigate(
+        "/admin/profile"
+      );
+    };
+
+
+  /* =========================================================
+     PROFILE KEYBOARD ACCESS
+     ========================================================= */
+
+  const handleProfileKeyDown =
+    (event) => {
+      if (
+        event.key === "Enter" ||
+        event.key === " "
+      ) {
+        event.preventDefault();
+
+        handleAdminProfile();
       }
-    );
-  };
+    };
 
-  // =========================================================
-  // REFRESH
-  // =========================================================
 
-  const handleRefresh = () => {
+  /* =========================================================
+     RECENT USERS
+     ========================================================= */
 
-    loadDashboard(true);
-  };
+  const recentUsers =
+    useMemo(() => {
+      return [...users]
+        .reverse()
+        .slice(0, 5);
+    }, [users]);
 
-  // =========================================================
-  // SESSION CHECK
-  // =========================================================
+
+  /* =========================================================
+     RECENT BOOKINGS
+     ========================================================= */
+
+  const recentBookings =
+    useMemo(() => {
+      return [...bookings]
+        .reverse()
+        .slice(0, 5);
+    }, [bookings]);
+
+
+  /* =========================================================
+     SESSION CHECK
+     ========================================================= */
 
   if (!admin) {
     return null;
   }
 
-  // =========================================================
-  // LOADING SCREEN
-  // =========================================================
+
+  /* =========================================================
+     LOADING SCREEN
+     ========================================================= */
 
   if (loading) {
-
     return (
-
       <div className="admin-page-message">
 
         <div className="admin-loading-icon">
@@ -690,31 +731,14 @@ function AdminDashboard() {
     );
   }
 
-  // =========================================================
-  // RECENT USERS
-  // =========================================================
 
-  const recentUsers =
-    [...users]
-      .reverse()
-      .slice(0, 5);
-
-  // =========================================================
-  // RECENT BOOKINGS
-  // =========================================================
-
-  const recentBookings =
-    [...bookings]
-      .reverse()
-      .slice(0, 5);
-
-  // =========================================================
-  // DASHBOARD
-  // =========================================================
+  /* =========================================================
+     DASHBOARD
+     ========================================================= */
 
   return (
-
     <div className="admin-dashboard-page">
+
 
       {/* =====================================================
           HEADER
@@ -742,9 +766,30 @@ function AdminDashboard() {
 
         </div>
 
+
+        {/* ===================================================
+            HEADER RIGHT
+        =================================================== */}
+
         <div className="admin-header-right">
 
-          <div className="admin-profile">
+
+          {/* =================================================
+              ADMIN PROFILE
+          ================================================= */}
+
+          <div
+            className="admin-profile"
+            onClick={
+              handleAdminProfile
+            }
+            onKeyDown={
+              handleProfileKeyDown
+            }
+            role="button"
+            tabIndex={0}
+            title="View Admin Profile"
+          >
 
             <div className="admin-avatar">
 
@@ -755,6 +800,7 @@ function AdminDashboard() {
                 : "A"}
 
             </div>
+
 
             <div className="admin-profile-info">
 
@@ -769,12 +815,24 @@ function AdminDashboard() {
 
             </div>
 
+
+            <span className="admin-profile-arrow">
+              →
+            </span>
+
           </div>
+
+
+          {/* =================================================
+              LOGOUT
+          ================================================= */}
 
           <button
             type="button"
             className="admin-logout-button"
-            onClick={handleAdminLogout}
+            onClick={
+              handleAdminLogout
+            }
           >
             Logout
           </button>
@@ -783,11 +841,13 @@ function AdminDashboard() {
 
       </header>
 
+
       {/* =====================================================
-          MAIN
+          MAIN CONTENT
       ===================================================== */}
 
       <main className="admin-dashboard-content">
+
 
         {/* ===================================================
             WELCOME
@@ -800,37 +860,39 @@ function AdminDashboard() {
             <h2>
               Welcome back,{" "}
               {admin?.name ||
-                "Administrator"} 👋
+                "Administrator"}{" "}
+              👋
             </h2>
 
             <p>
-              Here's what's happening with
-              your TicketBook system.
+              Here's what's happening
+              with your TicketBook system.
             </p>
 
           </div>
 
+
           <button
             type="button"
             className="admin-refresh-button"
-            onClick={handleRefresh}
+            onClick={
+              handleRefresh
+            }
             disabled={refreshing}
           >
-
             {refreshing
               ? "↻ Refreshing..."
               : "↻ Refresh"}
-
           </button>
 
         </section>
+
 
         {/* ===================================================
             ERROR
         =================================================== */}
 
         {error && (
-
           <div className="admin-dashboard-error">
 
             <span>
@@ -842,14 +904,15 @@ function AdminDashboard() {
             </span>
 
           </div>
-
         )}
+
 
         {/* ===================================================
             STATISTICS
         =================================================== */}
 
         <section className="admin-stats-grid">
+
 
           {/* USERS */}
 
@@ -877,6 +940,7 @@ function AdminDashboard() {
 
           </div>
 
+
           {/* EVENTS */}
 
           <div className="admin-stat-card">
@@ -903,6 +967,7 @@ function AdminDashboard() {
 
           </div>
 
+
           {/* BOOKINGS */}
 
           <div className="admin-stat-card">
@@ -928,6 +993,7 @@ function AdminDashboard() {
             </div>
 
           </div>
+
 
           {/* REVENUE */}
 
@@ -960,13 +1026,15 @@ function AdminDashboard() {
 
         </section>
 
+
         {/* ===================================================
             MANAGEMENT
         =================================================== */}
 
         <section className="admin-management-section">
 
-          {/* USERS */}
+
+          {/* USER MANAGEMENT */}
 
           <div className="admin-management-card">
 
@@ -981,8 +1049,8 @@ function AdminDashboard() {
               </h3>
 
               <p>
-                View and manage all registered
-                TicketBook users.
+                View and manage all
+                registered TicketBook users.
               </p>
 
               <span className="admin-management-count">
@@ -995,7 +1063,9 @@ function AdminDashboard() {
               type="button"
               className="admin-management-button"
               onClick={() =>
-                navigate("/admin/users")
+                navigate(
+                  "/admin/users"
+                )
               }
             >
               Manage Users →
@@ -1003,7 +1073,8 @@ function AdminDashboard() {
 
           </div>
 
-          {/* EVENTS */}
+
+          {/* EVENT MANAGEMENT */}
 
           <div className="admin-management-card">
 
@@ -1032,7 +1103,9 @@ function AdminDashboard() {
               type="button"
               className="admin-management-button"
               onClick={() =>
-                navigate("/admin/events")
+                navigate(
+                  "/admin/events"
+                )
               }
             >
               Manage Events →
@@ -1040,7 +1113,8 @@ function AdminDashboard() {
 
           </div>
 
-          {/* BOOKINGS */}
+
+          {/* BOOKING MANAGEMENT */}
 
           <div className="admin-management-card">
 
@@ -1069,7 +1143,9 @@ function AdminDashboard() {
               type="button"
               className="admin-management-button"
               onClick={() =>
-                navigate("/admin/bookings")
+                navigate(
+                  "/admin/bookings"
+                )
               }
             >
               Manage Bookings →
@@ -1078,6 +1154,7 @@ function AdminDashboard() {
           </div>
 
         </section>
+
 
         {/* ===================================================
             RECENT USERS
@@ -1099,17 +1176,21 @@ function AdminDashboard() {
 
             </div>
 
+
             <button
               type="button"
               className="admin-view-all-button"
               onClick={() =>
-                navigate("/admin/users")
+                navigate(
+                  "/admin/users"
+                )
               }
             >
               View All →
             </button>
 
           </div>
+
 
           {recentUsers.length === 0 ? (
 
@@ -1164,12 +1245,18 @@ function AdminDashboard() {
 
                 </thead>
 
+
                 <tbody>
 
                   {recentUsers.map(
-                    (user) => (
+                    (user, index) => (
 
-                      <tr key={user.id}>
+                      <tr
+                        key={
+                          user?.id ??
+                          `user-${index}`
+                        }
+                      >
 
                         <td>
 
@@ -1177,7 +1264,7 @@ function AdminDashboard() {
 
                             <div className="admin-table-avatar">
 
-                              {user.name
+                              {user?.name
                                 ? user.name
                                     .charAt(0)
                                     .toUpperCase()
@@ -1186,7 +1273,7 @@ function AdminDashboard() {
                             </div>
 
                             <strong>
-                              {user.name ||
+                              {user?.name ||
                                 "Unknown User"}
                             </strong>
 
@@ -1194,26 +1281,30 @@ function AdminDashboard() {
 
                         </td>
 
+
                         <td>
-                          {user.email ||
+                          {user?.email ||
                             "-"}
                         </td>
 
+
                         <td>
-                          {user.phone ||
+                          {user?.phone ||
                             "-"}
                         </td>
+
 
                         <td>
 
                           <span className="admin-role-badge">
 
-                            {user.role ||
+                            {user?.role ||
                               "USER"}
 
                           </span>
 
                         </td>
+
 
                         <td>
 
@@ -1222,7 +1313,7 @@ function AdminDashboard() {
                             className="admin-table-action"
                             onClick={() =>
                               navigate(
-                                `/admin/users/${user.id}`
+                                `/users/${user.id}`
                               )
                             }
                           >
@@ -1246,6 +1337,7 @@ function AdminDashboard() {
 
         </section>
 
+
         {/* ===================================================
             RECENT BOOKINGS
         =================================================== */}
@@ -1266,6 +1358,7 @@ function AdminDashboard() {
 
             </div>
 
+
             <button
               type="button"
               className="admin-view-all-button"
@@ -1279,6 +1372,7 @@ function AdminDashboard() {
             </button>
 
           </div>
+
 
           {recentBookings.length === 0 ? (
 
@@ -1304,72 +1398,90 @@ function AdminDashboard() {
             <div className="admin-bookings-preview">
 
               {recentBookings.map(
-                (booking) => (
+                (booking, index) => {
 
-                  <div
-                    className="admin-booking-preview-card"
-                    key={
-                      booking.id ||
-                      `${booking.userId}-${booking.eventId}`
-                    }
-                  >
-
-                    <div className="admin-booking-preview-icon">
-                      🎫
-                    </div>
-
-                    <div className="admin-booking-preview-content">
-
-                      <strong>
-
-                        {booking.event?.name ||
-                          booking.eventName ||
-                          `Event #${
-                            booking.eventId ||
-                            "-"
-                          }`}
-
-                      </strong>
-
-                      <span>
-
-                        User:{" "}
-                        {booking.user?.name ||
-                          booking.userName ||
-                          `User #${
-                            booking.userId ||
-                            "-"
-                          }`}
-
-                      </span>
-
-                      <small>
-
-                        Booking ID:{" "}
-                        {booking.id || "-"}
-
-                      </small>
-
-                    </div>
-
-                    <div className="admin-booking-preview-amount">
-
-                      ₹
-                      {Number(
-                        booking.totalAmount ??
-                        booking.amount ??
-                        booking.totalPrice ??
-                        booking.price ??
+                  const amount =
+                    Number(
+                      booking?.totalAmount ??
+                        booking?.amount ??
+                        booking?.totalPrice ??
+                        booking?.price ??
                         0
-                      ).toLocaleString(
-                        "en-IN"
-                      )}
+                    );
+
+
+                  const eventName =
+                    booking?.event?.name ||
+                    booking?.eventName ||
+                    `Event #${
+                      booking?.eventId ||
+                      "-"
+                    }`;
+
+
+                  const userName =
+                    booking?.user?.name ||
+                    booking?.userName ||
+                    `User #${
+                      booking?.userId ||
+                      "-"
+                    }`;
+
+
+                  return (
+
+                    <div
+                      className="admin-booking-preview-card"
+                      key={
+                        booking?.id ||
+                        `booking-${index}`
+                      }
+                    >
+
+                      <div className="admin-booking-preview-icon">
+                        🎫
+                      </div>
+
+
+                      <div className="admin-booking-preview-content">
+
+                        <strong>
+                          {eventName}
+                        </strong>
+
+                        <span>
+                          User:{" "}
+                          {userName}
+                        </span>
+
+                        <small>
+                          Booking ID:{" "}
+                          {booking?.id ||
+                            "-"}
+                        </small>
+
+                      </div>
+
+
+                      <div className="admin-booking-preview-amount">
+
+                        ₹
+                        {(
+                          Number.isFinite(
+                            amount
+                          )
+                            ? amount
+                            : 0
+                        ).toLocaleString(
+                          "en-IN"
+                        )}
+
+                      </div>
 
                     </div>
 
-                  </div>
-
-                )
+                  );
+                }
               )}
 
             </div>
@@ -1377,6 +1489,7 @@ function AdminDashboard() {
           )}
 
         </section>
+
 
         {/* ===================================================
             QUICK ACTIONS
@@ -1393,21 +1506,27 @@ function AdminDashboard() {
               </h2>
 
               <p>
-                Frequently used administration
-                tools
+                Frequently used
+                administration tools
               </p>
 
             </div>
 
           </div>
 
+
           <div className="admin-quick-actions-grid">
+
+
+            {/* USERS */}
 
             <button
               type="button"
               className="admin-quick-action-card"
               onClick={() =>
-                navigate("/admin/users")
+                navigate(
+                  "/admin/users"
+                )
               }
             >
 
@@ -1425,11 +1544,16 @@ function AdminDashboard() {
 
             </button>
 
+
+            {/* EVENTS */}
+
             <button
               type="button"
               className="admin-quick-action-card"
               onClick={() =>
-                navigate("/admin/events")
+                navigate(
+                  "/admin/events"
+                )
               }
             >
 
@@ -1447,11 +1571,16 @@ function AdminDashboard() {
 
             </button>
 
+
+            {/* BOOKINGS */}
+
             <button
               type="button"
               className="admin-quick-action-card"
               onClick={() =>
-                navigate("/admin/bookings")
+                navigate(
+                  "/admin/bookings"
+                )
               }
             >
 
@@ -1473,11 +1602,15 @@ function AdminDashboard() {
 
         </section>
 
+
         {/* ===================================================
             SYSTEM INFORMATION
         =================================================== */}
 
         <section className="admin-system-section">
+
+
+          {/* SYSTEM STATUS */}
 
           <div className="admin-system-card">
 
@@ -1502,6 +1635,9 @@ function AdminDashboard() {
             </span>
 
           </div>
+
+
+          {/* ADMIN SECURITY */}
 
           <div className="admin-system-card">
 
@@ -1534,5 +1670,6 @@ function AdminDashboard() {
     </div>
   );
 }
+
 
 export default AdminDashboard;

@@ -1,0 +1,352 @@
+/* =========================================================
+   BOOKING PAGE
+========================================================= */
+
+.booking-page {
+  min-height: 100vh;
+  padding: 40px 20px;
+  background: #f5f7fb;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  box-sizing: border-box;
+}
+
+
+/* =========================================================
+   MAIN BOOKING CARD
+========================================================= */
+
+.booking-card {
+  width: 100%;
+  max-width: 950px;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 35px;
+  box-sizing: border-box;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.08);
+}
+
+
+/* =========================================================
+   BACK BUTTON
+========================================================= */
+
+.back-button {
+  border: none;
+  background: transparent;
+  color: #555;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px 0;
+  margin-bottom: 15px;
+  transition: color 0.2s ease;
+}
+
+.back-button:hover {
+  color: #e50914;
+}
+
+.back-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+
+/* =========================================================
+   PAGE TITLE
+========================================================= */
+
+.booking-card > h1 {
+  margin: 0 0 30px;
+  text-align: center;
+  font-size: 32px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+
+/* =========================================================
+   ERROR / SUCCESS
+========================================================= */
+
+.booking-error,
+.booking-success {
+  padding: 14px 18px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.booking-error {
+  background: #fff1f2;
+  color: #be123c;
+  border: 1px solid #fecdd3;
+}
+
+.booking-success {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+
+/* =========================================================
+   EVENT DETAILS
+========================================================= */
+
+.booking-event {
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 15px;
+  padding: 24px;
+  margin-bottom: 25px;
+}
+
+.booking-event h2 {
+  margin: 0 0 18px;
+  font-size: 24px;
+  color: #111827;
+}
+
+.booking-event p {
+  margin: 9px 0;
+  color: #4b5563;
+  font-size: 15px;
+}
+
+
+/* =========================================================
+   GENERAL SECTION
+========================================================= */
+
+.booking-section {
+  margin-bottom: 25px;
+}
+
+.booking-section h3 {
+  margin: 0 0 15px;
+  font-size: 18px;
+  color: #1f2937;
+}
+
+
+/* =========================================================
+   LOGGED-IN USER
+========================================================= */
+
+.logged-in-user {
+  padding: 18px 20px;
+  background: #fafafa;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.logged-in-user p {
+  margin: 8px 0;
+  color: #4b5563;
+  font-size: 15px;
+}
+
+.logged-in-user strong {
+  color: #111827;
+}
+
+
+/* =========================================================
+   SELECTED SEATS
+========================================================= */
+
+.selected-seat-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.selected-seat-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 55px;
+  padding: 10px 14px;
+
+  background: #111827;
+  color: #ffffff;
+
+  border-radius: 8px;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  box-sizing: border-box;
+}
+
+
+/* =========================================================
+   BOOKING TOTAL / SUMMARY
+========================================================= */
+
+.booking-total {
+  margin-top: 30px;
+  padding: 25px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 15px;
+}
+
+.booking-total p {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  margin: 10px 0;
+
+  color: #4b5563;
+  font-size: 15px;
+}
+
+.booking-total p strong {
+  color: #111827;
+}
+
+.booking-total h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  margin: 20px 0 0;
+  padding-top: 18px;
+
+  border-top: 1px solid #d1d5db;
+
+  font-size: 23px;
+  color: #111827;
+}
+
+.booking-total h2::first-letter {
+  color: #e50914;
+}
+
+
+/* =========================================================
+   CONFIRM BUTTON
+========================================================= */
+
+.confirm-booking-button {
+  width: 100%;
+  margin-top: 25px;
+  padding: 15px 20px;
+
+  border: none;
+  border-radius: 10px;
+
+  background: #e50914;
+  color: #ffffff;
+
+  font-size: 16px;
+  font-weight: 700;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.confirm-booking-button:hover {
+  background: #b20710;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 15px rgba(229, 9, 20, 0.25);
+}
+
+.confirm-booking-button:active {
+  transform: translateY(0);
+}
+
+.confirm-booking-button:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+
+/* =========================================================
+   LOADING PAGE
+========================================================= */
+
+.page-message {
+  min-height: 100vh;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  background: #f5f7fb;
+}
+
+.page-message h2 {
+  color: #374151;
+  font-size: 20px;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 768px) {
+
+  .booking-page {
+    padding: 20px 12px;
+  }
+
+  .booking-card {
+    padding: 22px;
+    border-radius: 15px;
+  }
+
+  .booking-card > h1 {
+    font-size: 26px;
+  }
+
+  .booking-event h2 {
+    font-size: 21px;
+  }
+
+  .booking-total h2 {
+    font-size: 20px;
+  }
+}
+
+
+@media (max-width: 480px) {
+
+  .booking-card {
+    padding: 18px;
+  }
+
+  .booking-card > h1 {
+    font-size: 23px;
+  }
+
+  .booking-event,
+  .booking-total {
+    padding: 18px;
+  }
+
+  .booking-total p,
+  .booking-total h2 {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+
+  .confirm-booking-button {
+    padding: 14px;
+  }
+}

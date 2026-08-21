@@ -19,7 +19,10 @@ import com.ticketbooking.entity.User;
 import com.ticketbooking.service.AdminService;
 
 @RestController
-@RequestMapping("/admin")
+@RequestMapping({
+        "/admin",
+        "/api/admin"
+})
 @CrossOrigin(
         origins = {
                 "http://localhost:3000",
@@ -38,27 +41,25 @@ public class AdminController {
 
     private final AdminService adminService;
 
-
     // =========================================================
     // CONSTRUCTOR
     // =========================================================
 
     public AdminController(AdminService adminService) {
-
         this.adminService = adminService;
     }
-
 
     // =========================================================
     // ADMIN LOGIN
     //
     // POST /admin/login
+    // POST /api/admin/login
     //
     // Request:
     //
     // {
     //     "email": "admin@ticketbook.com",
-    //     "password": "your-password"
+    //     "password": "admin123"
     // }
     //
     // =========================================================
@@ -70,7 +71,6 @@ public class AdminController {
         try {
 
             if (request == null) {
-
                 return ResponseEntity
                         .badRequest()
                         .body("Admin login information is required.");
@@ -92,13 +92,20 @@ public class AdminController {
                         .body("Password is required.");
             }
 
+            String email =
+                    request.getEmail()
+                            .trim()
+                            .toLowerCase();
+
+            String password =
+                    request.getPassword()
+                            .trim();
 
             User admin =
                     adminService.adminLogin(
-                            request.getEmail().trim().toLowerCase(),
-                            request.getPassword().trim()
+                            email,
+                            password
                     );
-
 
             if (admin == null) {
 
@@ -107,8 +114,9 @@ public class AdminController {
                         .body("Invalid administrator credentials.");
             }
 
-
-            // Make sure only ADMIN accounts can use this endpoint.
+            // =================================================
+            // VERIFY ADMIN ROLE
+            // =================================================
 
             if (admin.getRole() == null
                     || !"ADMIN".equalsIgnoreCase(
@@ -116,9 +124,10 @@ public class AdminController {
 
                 return ResponseEntity
                         .status(HttpStatus.FORBIDDEN)
-                        .body("Access denied. Administrator account required.");
+                        .body(
+                                "Access denied. Administrator account required."
+                        );
             }
-
 
             return ResponseEntity.ok(admin);
 
@@ -134,62 +143,101 @@ public class AdminController {
         }
     }
 
-
     // =========================================================
     // GET ALL USERS
     //
     // GET /admin/users
+    // GET /api/admin/users
     //
     // =========================================================
 
     @GetMapping("/users")
-    public ResponseEntity<List<User>> getAllUsers() {
+    public ResponseEntity<?> getAllUsers() {
 
-        List<User> users =
-                adminService.getAllUsers();
+        try {
 
-        return ResponseEntity.ok(users);
+            List<User> users =
+                    adminService.getAllUsers();
+
+            return ResponseEntity.ok(users);
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(
+                            error.getMessage() != null
+                                    ? error.getMessage()
+                                    : "Unable to load users."
+                    );
+        }
     }
-
 
     // =========================================================
     // GET TOTAL USERS
     //
     // GET /admin/users/count
+    // GET /api/admin/users/count
     //
     // =========================================================
 
     @GetMapping("/users/count")
-    public ResponseEntity<Long> getTotalUsers() {
+    public ResponseEntity<?> getTotalUsers() {
 
-        long totalUsers =
-                adminService.getTotalUsers();
+        try {
 
-        return ResponseEntity.ok(totalUsers);
+            long totalUsers =
+                    adminService.getTotalUsers();
+
+            return ResponseEntity.ok(totalUsers);
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(
+                            error.getMessage() != null
+                                    ? error.getMessage()
+                                    : "Unable to get total users."
+                    );
+        }
     }
-
 
     // =========================================================
     // GET TOTAL ADMINS
     //
     // GET /admin/admins/count
+    // GET /api/admin/admins/count
     //
     // =========================================================
 
     @GetMapping("/admins/count")
-    public ResponseEntity<Long> getTotalAdmins() {
+    public ResponseEntity<?> getTotalAdmins() {
 
-        long totalAdmins =
-                adminService.getTotalAdmins();
+        try {
 
-        return ResponseEntity.ok(totalAdmins);
+            long totalAdmins =
+                    adminService.getTotalAdmins();
+
+            return ResponseEntity.ok(totalAdmins);
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(
+                            error.getMessage() != null
+                                    ? error.getMessage()
+                                    : "Unable to get total admins."
+                    );
+        }
     }
-
 
     // =========================================================
     // DELETE USER
     //
     // DELETE /admin/users/{id}
+    // DELETE /api/admin/users/{id}
     //
     // ADMIN accounts cannot be deleted.
     //
@@ -201,11 +249,17 @@ public class AdminController {
 
         try {
 
+            if (id == null) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("User ID is required.");
+            }
+
             adminService.deleteUser(id);
 
             return ResponseEntity
-                    .noContent()
-                    .build();
+                    .ok("User deleted successfully.");
 
         } catch (RuntimeException error) {
 
@@ -219,11 +273,11 @@ public class AdminController {
         }
     }
 
-
     // =========================================================
     // CHANGE USER ROLE
     //
     // PUT /admin/users/{id}/role
+    // PUT /api/admin/users/{id}/role
     //
     // Request:
     //
@@ -246,6 +300,13 @@ public class AdminController {
 
         try {
 
+            if (id == null) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("User ID is required.");
+            }
+
             if (request == null
                     || request.getRole() == null
                     || request.getRole().trim().isEmpty()) {
@@ -255,21 +316,24 @@ public class AdminController {
                         .body("Role information is required.");
             }
 
-
             String role =
                     request.getRole()
                             .trim()
                             .toUpperCase();
 
+            // =================================================
+            // ONLY USER OR ADMIN
+            // =================================================
 
             if (!role.equals("ADMIN")
                     && !role.equals("USER")) {
 
                 return ResponseEntity
                         .badRequest()
-                        .body("Role must be either ADMIN or USER.");
+                        .body(
+                                "Role must be either ADMIN or USER."
+                        );
             }
-
 
             User updatedUser =
                     adminService.changeUserRole(
@@ -291,9 +355,8 @@ public class AdminController {
         }
     }
 
-
     // =========================================================
-    // LOGIN REQUEST
+    // LOGIN REQUEST DTO
     // =========================================================
 
     public static class LoginRequest {
@@ -302,7 +365,6 @@ public class AdminController {
 
         private String password;
 
-
         // =====================================================
         // DEFAULT CONSTRUCTOR
         // =====================================================
@@ -310,56 +372,46 @@ public class AdminController {
         public LoginRequest() {
         }
 
-
         // =====================================================
         // GET EMAIL
         // =====================================================
 
         public String getEmail() {
-
             return email;
         }
-
 
         // =====================================================
         // SET EMAIL
         // =====================================================
 
         public void setEmail(String email) {
-
             this.email = email;
         }
-
 
         // =====================================================
         // GET PASSWORD
         // =====================================================
 
         public String getPassword() {
-
             return password;
         }
-
 
         // =====================================================
         // SET PASSWORD
         // =====================================================
 
         public void setPassword(String password) {
-
             this.password = password;
         }
     }
 
-
     // =========================================================
-    // ROLE REQUEST
+    // ROLE REQUEST DTO
     // =========================================================
 
     public static class RoleRequest {
 
         private String role;
-
 
         // =====================================================
         // DEFAULT CONSTRUCTOR
@@ -368,23 +420,19 @@ public class AdminController {
         public RoleRequest() {
         }
 
-
         // =====================================================
         // GET ROLE
         // =====================================================
 
         public String getRole() {
-
             return role;
         }
-
 
         // =====================================================
         // SET ROLE
         // =====================================================
 
         public void setRole(String role) {
-
             this.role = role;
         }
     }

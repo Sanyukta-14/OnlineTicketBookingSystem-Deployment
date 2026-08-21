@@ -12,97 +12,243 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ticketbooking.entity.Event;
 import com.ticketbooking.service.EventService;
 
 @RestController
-@RequestMapping("/events")
-@CrossOrigin(origins = "http://localhost:5173")
+@RequestMapping({
+        "/events",
+        "/api/events"
+})
+@CrossOrigin(
+        origins = {
+                "http://localhost:3000",
+                "http://localhost:5173"
+        },
+        methods = {
+                RequestMethod.GET,
+                RequestMethod.POST,
+                RequestMethod.PUT,
+                RequestMethod.DELETE,
+                RequestMethod.OPTIONS
+        },
+        allowedHeaders = "*",
+        allowCredentials = "true"
+)
 public class EventController {
 
     private final EventService eventService;
 
+
+    // =========================================================
+    // CONSTRUCTOR
+    // =========================================================
+
     public EventController(EventService eventService) {
+
         this.eventService = eventService;
     }
 
 
     // =========================================================
     // CREATE EVENT
+    //
+    // POST /events
+    // POST /api/events
     // =========================================================
 
     @PostMapping
-    public ResponseEntity<Event> createEvent(
+    public ResponseEntity<?> createEvent(
             @RequestBody Event event) {
 
-        Event createdEvent =
-                eventService.createEvent(event);
+        try {
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(createdEvent);
+            if (event == null) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("Event information is required.");
+            }
+
+            Event createdEvent =
+                    eventService.createEvent(event);
+
+            return ResponseEntity
+                    .status(HttpStatus.CREATED)
+                    .body(createdEvent);
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .badRequest()
+                    .body(error.getMessage());
+        }
     }
 
 
     // =========================================================
     // GET ALL EVENTS
+    //
+    // GET /events
+    // GET /api/events
     // =========================================================
 
     @GetMapping
-    public ResponseEntity<List<Event>> getAllEvents() {
+    public ResponseEntity<?> getAllEvents() {
 
-        List<Event> events =
-                eventService.getAllEvents();
+        try {
 
-        return ResponseEntity.ok(events);
+            List<Event> events =
+                    eventService.getAllEvents();
+
+            return ResponseEntity.ok(events);
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(error.getMessage());
+        }
     }
 
 
     // =========================================================
     // GET EVENT BY ID
+    //
+    // GET /events/{id}
+    // GET /api/events/{id}
     // =========================================================
 
     @GetMapping("/{id}")
-    public ResponseEntity<Event> getEventById(
+    public ResponseEntity<?> getEventById(
             @PathVariable Long id) {
 
-        Event event =
-                eventService.getEventById(id);
+        try {
 
-        return ResponseEntity.ok(event);
+            if (id == null || id <= 0) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("Invalid event ID.");
+            }
+
+            Event event =
+                    eventService.getEventById(id);
+
+            return ResponseEntity.ok(event);
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(error.getMessage());
+        }
     }
 
 
     // =========================================================
     // UPDATE EVENT
+    //
+    // PUT /events/{id}
+    // PUT /api/events/{id}
     // =========================================================
 
     @PutMapping("/{id}")
-    public ResponseEntity<Event> updateEvent(
+    public ResponseEntity<?> updateEvent(
             @PathVariable Long id,
             @RequestBody Event event) {
 
-        Event updatedEvent =
-                eventService.updateEvent(id, event);
+        try {
 
-        return ResponseEntity.ok(updatedEvent);
+            if (id == null || id <= 0) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("Invalid event ID.");
+            }
+
+            if (event == null) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("Event information is required.");
+            }
+
+            Event updatedEvent =
+                    eventService.updateEvent(
+                            id,
+                            event
+                    );
+
+            return ResponseEntity.ok(updatedEvent);
+
+        } catch (RuntimeException error) {
+
+            String message =
+                    error.getMessage();
+
+            if (message != null &&
+                    message.toLowerCase()
+                            .contains("not found")) {
+
+                return ResponseEntity
+                        .status(HttpStatus.NOT_FOUND)
+                        .body(message);
+            }
+
+            return ResponseEntity
+                    .badRequest()
+                    .body(message);
+        }
     }
 
 
     // =========================================================
     // DELETE EVENT
+    //
+    // DELETE /events/{id}
+    // DELETE /api/events/{id}
     // =========================================================
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteEvent(
+    public ResponseEntity<?> deleteEvent(
             @PathVariable Long id) {
 
-        eventService.deleteEvent(id);
+        try {
 
-        return ResponseEntity.ok(
-                "Event deleted successfully."
-        );
+            if (id == null || id <= 0) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("Invalid event ID.");
+            }
+
+            eventService.deleteEvent(id);
+
+            return ResponseEntity.ok(
+                    "Event deleted successfully."
+            );
+
+        } catch (RuntimeException error) {
+
+            String message =
+                    error.getMessage();
+
+            if (message != null &&
+                    message.toLowerCase()
+                            .contains("not found")) {
+
+                return ResponseEntity
+                        .status(HttpStatus.NOT_FOUND)
+                        .body(message);
+            }
+
+            return ResponseEntity
+                    .badRequest()
+                    .body(message);
+        }
     }
 }

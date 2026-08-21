@@ -14,9 +14,9 @@ services:
 
     environment:
 
-      MYSQL_ROOT_PASSWORD: tiger140105
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
 
-      MYSQL_DATABASE: ticket_booking_db
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
 
     volumes:
 
@@ -32,7 +32,7 @@ services:
           "-h",
           "localhost",
           "-uroot",
-          "-ptiger140105"
+          "-p${MYSQL_ROOT_PASSWORD}"
         ]
 
       interval: 10s
@@ -66,11 +66,11 @@ services:
 
     environment:
 
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticket_booking_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
 
-      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
 
-      SPRING_DATASOURCE_PASSWORD: tiger140105
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
 
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
 

@@ -6,7 +6,6 @@ import {
 } from "react-router-dom";
 
 function Navbar() {
-
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -15,16 +14,13 @@ function Navbar() {
   // =========================================================
 
   const getLoggedInUser = () => {
-
-    const savedUser =
-      localStorage.getItem("loggedInUser");
+    const savedUser = localStorage.getItem("loggedInUser");
 
     if (!savedUser) {
       return null;
     }
 
     try {
-
       const user = JSON.parse(savedUser);
 
       // -------------------------------------------------------
@@ -32,16 +28,12 @@ function Navbar() {
       // -------------------------------------------------------
 
       if (!user || !user.id) {
-
-        localStorage.removeItem(
-          "loggedInUser"
-        );
-
+        localStorage.removeItem("loggedInUser");
         return null;
       }
 
       // -------------------------------------------------------
-      // ADMIN MUST NOT USE NORMAL USER NAVBAR
+      // ADMIN MUST NOT USE USER NAVBAR
       // -------------------------------------------------------
 
       const role =
@@ -50,11 +42,7 @@ function Navbar() {
           : "USER";
 
       if (role === "ADMIN") {
-
-        localStorage.removeItem(
-          "loggedInUser"
-        );
-
+        localStorage.removeItem("loggedInUser");
         return null;
       }
 
@@ -62,22 +50,17 @@ function Navbar() {
         ...user,
         role: "USER",
       };
-
     } catch (error) {
-
       console.error(
         "Invalid logged-in user:",
         error
       );
 
-      localStorage.removeItem(
-        "loggedInUser"
-      );
+      localStorage.removeItem("loggedInUser");
 
       return null;
     }
   };
-
 
   // =========================================================
   // STATE
@@ -85,22 +68,16 @@ function Navbar() {
 
   const [
     loggedInUser,
-    setLoggedInUser
+    setLoggedInUser,
   ] = useState(getLoggedInUser);
 
-
   // =========================================================
-  // LISTEN FOR LOGIN / LOGOUT
+  // LISTEN FOR AUTH CHANGES
   // =========================================================
 
   useEffect(() => {
-
     const handleAuthChange = () => {
-
-      setLoggedInUser(
-        getLoggedInUser()
-      );
-
+      setLoggedInUser(getLoggedInUser());
     };
 
     window.addEventListener(
@@ -109,56 +86,46 @@ function Navbar() {
     );
 
     return () => {
-
       window.removeEventListener(
         "authChange",
         handleAuthChange
       );
-
     };
-
   }, []);
-
 
   // =========================================================
   // LOGOUT
   // =========================================================
 
   const handleLogout = () => {
-
-    localStorage.removeItem(
-      "loggedInUser"
+    const confirmLogout = window.confirm(
+      "Are you sure you want to logout?"
     );
+
+    if (!confirmLogout) {
+      return;
+    }
+
+    localStorage.removeItem("loggedInUser");
 
     window.dispatchEvent(
       new Event("authChange")
     );
 
     navigate("/login");
-
   };
 
-
   // =========================================================
-  // CHECK ACTIVE PAGE
+  // ACTIVE PAGE
   // =========================================================
 
   const isActive = (path) => {
-
     if (path === "/") {
-
-      return (
-        location.pathname === "/"
-      );
-
+      return location.pathname === "/";
     }
 
-    return location.pathname.startsWith(
-      path
-    );
-
+    return location.pathname.startsWith(path);
   };
-
 
   // =========================================================
   // USER INITIAL
@@ -171,17 +138,22 @@ function Navbar() {
           .toUpperCase()
       : "U";
 
+  // =========================================================
+  // USER PROFILE PATH
+  // =========================================================
+
+  const userProfilePath = loggedInUser
+    ? `/profile/${loggedInUser.id}`
+    : "/login";
 
   // =========================================================
   // NAVBAR
   // =========================================================
 
   return (
-
     <nav className="navbar">
 
       <div className="navbar-container">
-
 
         {/* ===================================================
             LOGO
@@ -191,7 +163,6 @@ function Navbar() {
           to="/"
           className="navbar-logo"
         >
-
           <span className="navbar-logo-icon">
             🎟️
           </span>
@@ -199,7 +170,6 @@ function Navbar() {
           <span className="navbar-logo-text">
             TicketBook
           </span>
-
         </Link>
 
 
@@ -208,7 +178,6 @@ function Navbar() {
         =================================================== */}
 
         <div className="navbar-navigation">
-
 
           {/* =================================================
               HOME
@@ -243,11 +212,10 @@ function Navbar() {
 
 
           {/* =================================================
-              LOGGED-IN NORMAL USER
+              LOGGED-IN USER
           ================================================= */}
 
           {loggedInUser ? (
-
             <>
 
               {/* =============================================
@@ -267,21 +235,21 @@ function Navbar() {
 
 
               {/* =============================================
-                  MY PROFILE
+                  USER PROFILE
 
-                  IMPORTANT:
-                  Normal users use /profile/:userId
+                  Clicking the name OR avatar opens:
 
-                  /users is reserved for ADMIN USER MANAGEMENT.
+                  /profile/:userId
               ============================================= */}
 
               <Link
-                to={`/profile/${loggedInUser.id}`}
+                to={userProfilePath}
                 className={`navbar-profile ${
                   isActive("/profile/")
                     ? "navbar-profile-active"
                     : ""
                 }`}
+                title="View My Profile"
               >
 
                 <span className="navbar-user-avatar">
@@ -314,7 +282,6 @@ function Navbar() {
               </button>
 
             </>
-
           ) : (
 
             /* =================================================
@@ -351,7 +318,6 @@ function Navbar() {
               </Link>
 
             </>
-
           )}
 
         </div>
@@ -359,7 +325,6 @@ function Navbar() {
       </div>
 
     </nav>
-
   );
 }
 

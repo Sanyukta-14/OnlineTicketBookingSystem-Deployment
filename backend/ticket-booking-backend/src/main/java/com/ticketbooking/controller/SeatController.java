@@ -2,6 +2,7 @@ package com.ticketbooking.controller;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ticketbooking.entity.Seat;
@@ -17,7 +19,20 @@ import com.ticketbooking.service.SeatService;
 
 @RestController
 @RequestMapping("/seats")
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(
+        origins = {
+                "http://localhost:3000",
+                "http://localhost:5173"
+        },
+        methods = {
+                RequestMethod.GET,
+                RequestMethod.POST,
+                RequestMethod.PUT,
+                RequestMethod.DELETE,
+                RequestMethod.OPTIONS
+        },
+        allowedHeaders = "*"
+)
 public class SeatController {
 
     private final SeatService seatService;
@@ -28,109 +43,138 @@ public class SeatController {
     // =========================================================
 
     public SeatController(SeatService seatService) {
+
         this.seatService = seatService;
     }
 
 
     // =========================================================
     // GET SEATS FOR EVENT
-    // =========================================================
     //
-    // GET:
+    // GET /seats/event/{eventId}
+    //
+    // Example:
+    //
     // http://localhost:8080/seats/event/1
-    //
-    // Used by SeatSelection.jsx
     //
     // =========================================================
 
     @GetMapping("/event/{eventId}")
-    public ResponseEntity<List<Seat>> getSeatsByEvent(
+    public ResponseEntity<?> getSeatsByEvent(
             @PathVariable Long eventId) {
 
-        if (eventId == null || eventId <= 0) {
+        try {
 
-            throw new RuntimeException(
-                    "Invalid event ID."
-            );
+            if (eventId == null || eventId <= 0) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("Invalid event ID.");
+            }
+
+            List<Seat> seats =
+                    seatService.getSeatsByEvent(eventId);
+
+            return ResponseEntity.ok(seats);
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(
+                            error.getMessage() != null
+                                    ? error.getMessage()
+                                    : "Unable to load seats."
+                    );
         }
-
-        List<Seat> seats =
-                seatService.getSeatsByEvent(eventId);
-
-        return ResponseEntity.ok(seats);
     }
 
 
     // =========================================================
     // GET SEAT BY ID
-    // =========================================================
     //
-    // GET:
-    // http://localhost:8080/seats/1
-    //
+    // GET /seats/{id}
     // =========================================================
 
     @GetMapping("/{id}")
-    public ResponseEntity<Seat> getSeatById(
+    public ResponseEntity<?> getSeatById(
             @PathVariable Long id) {
 
-        if (id == null || id <= 0) {
+        try {
 
-            throw new RuntimeException(
-                    "Invalid seat ID."
-            );
+            if (id == null || id <= 0) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("Invalid seat ID.");
+            }
+
+            Seat seat =
+                    seatService.getSeatById(id);
+
+            return ResponseEntity.ok(seat);
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(
+                            error.getMessage() != null
+                                    ? error.getMessage()
+                                    : "Seat not found."
+                    );
         }
-
-        Seat seat =
-                seatService.getSeatById(id);
-
-        return ResponseEntity.ok(seat);
     }
 
 
     // =========================================================
     // GENERATE SEATS FOR EVENT
-    // =========================================================
     //
-    // POST:
+    // POST /seats/generate/{eventId}
+    //
+    // Example:
+    //
     // http://localhost:8080/seats/generate/1
-    //
-    // Creates:
-    //
-    // A1 A2 A3 A4 A5
-    // B1 B2 B3 B4 B5
-    // C1 C2 C3 C4 C5
-    // D1 D2 D3 D4 D5
-    // E1 E2 E3 E4 E5
     //
     // =========================================================
 
     @PostMapping("/generate/{eventId}")
-    public ResponseEntity<List<Seat>> generateSeats(
+    public ResponseEntity<?> generateSeats(
             @PathVariable Long eventId) {
 
-        if (eventId == null || eventId <= 0) {
+        try {
 
-            throw new RuntimeException(
-                    "Invalid event ID."
-            );
+            if (eventId == null || eventId <= 0) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("Invalid event ID.");
+            }
+
+            List<Seat> seats =
+                    seatService.generateSeatsForEvent(
+                            eventId
+                    );
+
+            return ResponseEntity.ok(seats);
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .badRequest()
+                    .body(
+                            error.getMessage() != null
+                                    ? error.getMessage()
+                                    : "Unable to generate seats."
+                    );
         }
-
-        List<Seat> seats =
-                seatService.generateSeatsForEvent(
-                        eventId
-                );
-
-        return ResponseEntity.ok(seats);
     }
 
 
     // =========================================================
     // BOOK SEATS
-    // =========================================================
     //
-    // POST:
-    // http://localhost:8080/seats/book
+    // POST /seats/book
     //
     // Request body:
     //
@@ -143,30 +187,41 @@ public class SeatController {
     // =========================================================
 
     @PostMapping("/book")
-    public ResponseEntity<String> bookSeats(
+    public ResponseEntity<?> bookSeats(
             @RequestBody List<Long> seatIds) {
 
-        if (seatIds == null || seatIds.isEmpty()) {
+        try {
 
-            throw new RuntimeException(
-                    "No seats selected."
+            if (seatIds == null || seatIds.isEmpty()) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("No seats selected.");
+            }
+
+            seatService.bookSeats(seatIds);
+
+            return ResponseEntity.ok(
+                    "Seats booked successfully."
             );
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .badRequest()
+                    .body(
+                            error.getMessage() != null
+                                    ? error.getMessage()
+                                    : "Unable to book seats."
+                    );
         }
-
-        seatService.bookSeats(seatIds);
-
-        return ResponseEntity.ok(
-                "Seats booked successfully."
-        );
     }
 
 
     // =========================================================
     // RELEASE SEATS
-    // =========================================================
     //
-    // POST:
-    // http://localhost:8080/seats/release
+    // POST /seats/release
     //
     // Request body:
     //
@@ -179,51 +234,76 @@ public class SeatController {
     // =========================================================
 
     @PostMapping("/release")
-    public ResponseEntity<String> releaseSeats(
+    public ResponseEntity<?> releaseSeats(
             @RequestBody List<Long> seatIds) {
 
-        if (seatIds == null || seatIds.isEmpty()) {
+        try {
+
+            if (seatIds == null || seatIds.isEmpty()) {
+
+                return ResponseEntity.ok(
+                        "No seats to release."
+                );
+            }
+
+            seatService.releaseSeats(seatIds);
 
             return ResponseEntity.ok(
-                    "No seats to release."
+                    "Seats released successfully."
             );
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .badRequest()
+                    .body(
+                            error.getMessage() != null
+                                    ? error.getMessage()
+                                    : "Unable to release seats."
+                    );
         }
-
-        seatService.releaseSeats(seatIds);
-
-        return ResponseEntity.ok(
-                "Seats released successfully."
-        );
     }
 
 
     // =========================================================
     // DELETE ALL SEATS FOR EVENT
-    // =========================================================
     //
-    // DELETE:
+    // DELETE /seats/event/{eventId}
+    //
+    // Example:
+    //
     // http://localhost:8080/seats/event/1
-    //
-    // Normally EventService handles this automatically
-    // when an event is deleted.
     //
     // =========================================================
 
     @DeleteMapping("/event/{eventId}")
-    public ResponseEntity<String> deleteSeatsForEvent(
+    public ResponseEntity<?> deleteSeatsForEvent(
             @PathVariable Long eventId) {
 
-        if (eventId == null || eventId <= 0) {
+        try {
 
-            throw new RuntimeException(
-                    "Invalid event ID."
+            if (eventId == null || eventId <= 0) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("Invalid event ID.");
+            }
+
+            seatService.deleteSeatsForEvent(eventId);
+
+            return ResponseEntity.ok(
+                    "Seats deleted successfully."
             );
+
+        } catch (RuntimeException error) {
+
+            return ResponseEntity
+                    .badRequest()
+                    .body(
+                            error.getMessage() != null
+                                    ? error.getMessage()
+                                    : "Unable to delete seats."
+                    );
         }
-
-        seatService.deleteSeatsForEvent(eventId);
-
-        return ResponseEntity.ok(
-                "Seats deleted successfully."
-        );
     }
 }
