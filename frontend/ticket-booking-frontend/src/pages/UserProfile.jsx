@@ -3,7 +3,21 @@ import { useParams } from "react-router-dom";
 import axios from "axios";
 import "../styles/UserProfile.css";
 
-const API_BASE_URL = "http://localhost:8080";
+// =========================================================
+// API CONFIGURATION
+// =========================================================
+//
+// Docker/Jenkins currently exposes the backend on port 8081.
+//
+// Frontend:
+// http://localhost:3000
+//
+// Backend:
+// http://localhost:8081
+//
+// =========================================================
+
+const API_BASE_URL = "http://localhost:8081";
 
 function UserProfile() {
   const { userId } = useParams();
@@ -22,30 +36,125 @@ function UserProfile() {
   const [bookingError, setBookingError] = useState("");
 
   // =========================================================
+  // ERROR MESSAGE HELPER
+  // =========================================================
+
+  const getErrorMessage = (err, defaultMessage) => {
+    // Backend returned a response
+    if (err?.response) {
+      const status = err.response.status;
+      const data = err.response.data;
+
+      // Backend returned plain text
+      if (typeof data === "string" && data.trim()) {
+        return data;
+      }
+
+      // Backend returned JSON
+      if (data && typeof data === "object") {
+        if (data.message) {
+          return data.message;
+        }
+
+        if (data.error) {
+          return data.error;
+        }
+      }
+
+      // Specific HTTP errors
+      if (status === 400) {
+        return "Invalid request.";
+      }
+
+      if (status === 401) {
+        return "You are not authorized to access this information.";
+      }
+
+      if (status === 403) {
+        return "You do not have permission to access this information.";
+      }
+
+      if (status === 404) {
+        return "Information was not found.";
+      }
+
+      if (status === 500) {
+        return "Server error. Please try again.";
+      }
+
+      return defaultMessage;
+    }
+
+    // Request was created but backend did not respond
+    if (err?.request) {
+      return (
+        "Unable to connect to the backend server. " +
+        "Please make sure Spring Boot is running on port 8081."
+      );
+    }
+
+    // Other Axios/client error
+    if (err?.message) {
+      return err.message;
+    }
+
+    return defaultMessage;
+  };
+
+  // =========================================================
   // LOAD USER PROFILE
   // =========================================================
 
   useEffect(() => {
-    let mounted = true;
+    let isMounted = true;
 
     const loadUserProfile = async () => {
+      // -------------------------------------------------------
+      // CHECK USER ID
+      // -------------------------------------------------------
+
       if (!userId) {
-        setError("User ID is missing.");
-        setLoading(false);
+        if (isMounted) {
+          setError("User ID is missing.");
+          setLoading(false);
+        }
+
         return;
       }
 
       try {
-        setLoading(true);
-        setError("");
+        // -----------------------------------------------------
+        // START LOADING
+        // -----------------------------------------------------
+
+        if (isMounted) {
+          setLoading(true);
+          setError("");
+        }
+
+        console.log(
+          `Loading user profile from: ${API_BASE_URL}/users/${userId}`
+        );
+
+        // -----------------------------------------------------
+        // GET USER
+        // -----------------------------------------------------
 
         const response = await axios.get(
           `${API_BASE_URL}/users/${userId}`
         );
 
-        if (!mounted) {
+        // -----------------------------------------------------
+        // COMPONENT UNMOUNTED
+        // -----------------------------------------------------
+
+        if (!isMounted) {
           return;
         }
+
+        // -----------------------------------------------------
+        // VALIDATE RESPONSE
+        // -----------------------------------------------------
 
         if (!response.data) {
           setUser(null);
@@ -53,51 +162,36 @@ function UserProfile() {
           return;
         }
 
+        // -----------------------------------------------------
+        // SAVE USER
+        // -----------------------------------------------------
+
         setUser(response.data);
-      } catch (error) {
+
+        console.log(
+          "User profile loaded successfully:",
+          response.data
+        );
+      } catch (err) {
         console.error(
           "Error loading user profile:",
-          error
+          err
         );
 
-        if (!mounted) {
+        if (!isMounted) {
           return;
         }
 
         setUser(null);
 
-        if (error.response) {
-          const data = error.response.data;
-
-          if (typeof data === "string") {
-            setError(data);
-          } else if (data?.message) {
-            setError(data.message);
-          } else if (data?.error) {
-            setError(data.error);
-          } else if (error.response.status === 404) {
-            setError("User not found.");
-          } else if (error.response.status === 500) {
-            setError(
-              "Server error. Please try again."
-            );
-          } else {
-            setError(
-              "Unable to load user profile."
-            );
-          }
-        } else if (error.request) {
-          setError(
-            "Unable to connect to the backend server. " +
-            "Make sure Spring Boot is running."
-          );
-        } else {
-          setError(
-            "Something went wrong. Please try again."
-          );
-        }
+        setError(
+          getErrorMessage(
+            err,
+            "Unable to load user profile."
+          )
+        );
       } finally {
-        if (mounted) {
+        if (isMounted) {
           setLoading(false);
         }
       }
@@ -106,7 +200,7 @@ function UserProfile() {
     loadUserProfile();
 
     return () => {
-      mounted = false;
+      isMounted = false;
     };
   }, [userId]);
 
@@ -115,80 +209,89 @@ function UserProfile() {
   // =========================================================
 
   useEffect(() => {
-    let mounted = true;
+    let isMounted = true;
 
     const loadUserBookings = async () => {
+      // -------------------------------------------------------
+      // CHECK USER ID
+      // -------------------------------------------------------
+
       if (!userId) {
-        setBookingError("User ID is missing.");
-        setBookingsLoading(false);
+        if (isMounted) {
+          setBookingError("User ID is missing.");
+          setBookingsLoading(false);
+        }
+
         return;
       }
 
       try {
-        setBookingsLoading(true);
-        setBookingError("");
+        // -----------------------------------------------------
+        // START LOADING
+        // -----------------------------------------------------
+
+        if (isMounted) {
+          setBookingsLoading(true);
+          setBookingError("");
+        }
+
+        console.log(
+          `Loading user bookings from: ${API_BASE_URL}/bookings/user/${userId}`
+        );
+
+        // -----------------------------------------------------
+        // GET BOOKINGS
+        // -----------------------------------------------------
 
         const response = await axios.get(
           `${API_BASE_URL}/bookings/user/${userId}`
         );
 
-        if (!mounted) {
+        // -----------------------------------------------------
+        // COMPONENT UNMOUNTED
+        // -----------------------------------------------------
+
+        if (!isMounted) {
           return;
         }
 
+        // -----------------------------------------------------
+        // VALIDATE RESPONSE
+        // -----------------------------------------------------
+
         if (Array.isArray(response.data)) {
           setBookings(response.data);
+
+          console.log(
+            "User bookings loaded successfully:",
+            response.data
+          );
         } else {
           setBookings([]);
           setBookingError(
             "Invalid booking data received from server."
           );
         }
-      } catch (error) {
+      } catch (err) {
         console.error(
           "Error loading user bookings:",
-          error
+          err
         );
 
-        if (!mounted) {
+        if (!isMounted) {
           return;
         }
 
         setBookings([]);
 
-        if (error.response) {
-          const data = error.response.data;
-
-          if (typeof data === "string") {
-            setBookingError(data);
-          } else if (data?.message) {
-            setBookingError(data.message);
-          } else if (data?.error) {
-            setBookingError(data.error);
-          } else if (error.response.status === 404) {
-            setBookingError(
-              "No booking information was found."
-            );
-          } else if (error.response.status === 500) {
-            setBookingError(
-              "Server error while loading bookings."
-            );
-          } else {
-            setBookingError(
-              "Unable to load user bookings."
-            );
-          }
-        } else if (error.request) {
-          setBookingError(
-            "Unable to connect to the booking server."
-          );
-        } else {
-          setBookingError(
-            "Something went wrong while loading bookings."
-          );
-        }
+        setBookingError(
+          getErrorMessage(
+            err,
+            "Unable to load user bookings."
+          )
+        );
       } finally {
-        if (mounted) {
+        if (isMounted) {
           setBookingsLoading(false);
         }
       }
@@ -197,7 +300,7 @@ function UserProfile() {
     loadUserBookings();
 
     return () => {
-      mounted = false;
+      isMounted = false;
     };
   }, [userId]);
 
@@ -251,7 +354,19 @@ function UserProfile() {
   // FORMAT EVENT TIME
   // =========================================================
 
-  const formatEventTime = (date) => {
+  const formatEventTime = (date, time) => {
+    // -------------------------------------------------------
+    // If backend already provides event.time
+    // -------------------------------------------------------
+
+    if (time) {
+      return time;
+    }
+
+    // -------------------------------------------------------
+    // Otherwise try to extract time from event.date
+    // -------------------------------------------------------
+
     if (!date) {
       return "Not available";
     }
@@ -296,10 +411,12 @@ function UserProfile() {
 
     return booking.seats
       .map((seat) => {
+        // Seat is already a string
         if (typeof seat === "string") {
           return seat;
         }
 
+        // Seat is an object
         return (
           seat?.seatNumber ||
           seat?.number ||
@@ -351,6 +468,18 @@ function UserProfile() {
   };
 
   // =========================================================
+  // EVENT CATEGORY
+  // =========================================================
+
+  const getCategory = (booking) => {
+    return (
+      booking?.event?.category ||
+      booking?.category ||
+      "Event"
+    );
+  };
+
+  // =========================================================
   // USER INFORMATION
   // =========================================================
 
@@ -362,7 +491,7 @@ function UserProfile() {
     .toUpperCase();
 
   // =========================================================
-  // LOADING USER
+  // LOADING PROFILE
   // =========================================================
 
   if (loading) {
@@ -384,7 +513,7 @@ function UserProfile() {
   }
 
   // =========================================================
-  // USER ERROR
+  // PROFILE ERROR
   // =========================================================
 
   if (error) {
@@ -579,7 +708,7 @@ function UserProfile() {
             </div>
 
 
-            {/* BOOKINGS */}
+            {/* TOTAL BOOKINGS */}
 
             <div className="profile-information-card">
 
@@ -733,6 +862,10 @@ function UserProfile() {
 
                 {bookings.map((booking) => {
 
+                  // ------------------------------------------------
+                  // BOOKING STATUS
+                  // ------------------------------------------------
+
                   const status =
                     getBookingStatus(
                       booking.status
@@ -743,12 +876,28 @@ function UserProfile() {
                       .toLowerCase()
                       .replace(/\s+/g, "-");
 
+                  // ------------------------------------------------
+                  // SEATS
+                  // ------------------------------------------------
+
                   const seats =
                     getSeatNumbers(booking);
 
+                  // ------------------------------------------------
+                  // EVENT
+                  // ------------------------------------------------
+
+                  const event =
+                    booking?.event || {};
+
                   const eventDate =
-                    booking?.event?.date ||
+                    event.date ||
                     booking?.eventDate ||
+                    null;
+
+                  const eventTime =
+                    event.time ||
+                    booking?.eventTime ||
                     null;
 
                   return (
@@ -757,9 +906,9 @@ function UserProfile() {
                       key={booking.id}
                     >
 
-                      {/* =======================================
+                      {/* =========================================
                           BOOKING MAIN
-                      ======================================= */}
+                      ========================================= */}
 
                       <div className="profile-booking-main">
 
@@ -769,10 +918,14 @@ function UserProfile() {
 
                         <div className="profile-booking-info">
 
+                          {/* TITLE */}
+
                           <div className="profile-booking-title-row">
 
                             <h3>
-                              {getEventName(booking)}
+                              {getEventName(
+                                booking
+                              )}
                             </h3>
 
                             <span
@@ -784,10 +937,14 @@ function UserProfile() {
                           </div>
 
 
+                          {/* BOOKING ID */}
+
                           <p className="profile-booking-id">
                             Booking #{booking.id}
                           </p>
 
+
+                          {/* EVENT DETAILS */}
 
                           <div className="profile-event-details">
 
@@ -832,7 +989,8 @@ function UserProfile() {
 
                                 <strong>
                                   {formatEventTime(
-                                    eventDate
+                                    eventDate,
+                                    eventTime
                                   )}
                                 </strong>
 
@@ -856,7 +1014,34 @@ function UserProfile() {
                                 </small>
 
                                 <strong>
-                                  {getVenue(booking)}
+                                  {getVenue(
+                                    booking
+                                  )}
+                                </strong>
+
+                              </div>
+
+                            </div>
+
+
+                            {/* CATEGORY */}
+
+                            <div className="profile-event-detail">
+
+                              <span className="detail-icon">
+                                🎭
+                              </span>
+
+                              <div>
+
+                                <small>
+                                  Category
+                                </small>
+
+                                <strong>
+                                  {getCategory(
+                                    booking
+                                  )}
                                 </strong>
 
                               </div>
@@ -879,13 +1064,16 @@ function UserProfile() {
                               {seats.length > 0 ? (
 
                                 seats.map(
-                                  (seat, index) => (
+                                  (
+                                    seat,
+                                    index
+                                  ) => (
 
                                     <span
                                       className="profile-seat"
                                       key={`${booking.id}-${seat}-${index}`}
                                     >
-                                      {seat}
+                                      💺 {seat}
                                     </span>
 
                                   )
@@ -908,11 +1096,13 @@ function UserProfile() {
                       </div>
 
 
-                      {/* =======================================
+                      {/* =========================================
                           BOOKING SUMMARY
-                      ======================================= */}
+                      ========================================= */}
 
                       <div className="profile-booking-summary">
+
+                        {/* BOOKED ON */}
 
                         <div className="profile-summary-item">
 
@@ -932,6 +1122,8 @@ function UserProfile() {
                         <div className="profile-summary-divider"></div>
 
 
+                        {/* TOTAL */}
+
                         <div className="profile-summary-item profile-total">
 
                           <span>
@@ -939,7 +1131,10 @@ function UserProfile() {
                           </span>
 
                           <strong>
-                            ₹{getTotalAmount(booking)}
+                            ₹
+                            {getTotalAmount(
+                              booking
+                            )}
                           </strong>
 
                         </div>

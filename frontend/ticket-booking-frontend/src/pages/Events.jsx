@@ -1,8 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-function Events() {
+/*
+ * =========================================================
+ * BACKEND API
+ * =========================================================
+ *
+ * Docker:
+ *
+ * Frontend  -> http://localhost:3000
+ * Backend   -> http://localhost:8081
+ *
+ * Backend container internally runs on port 8080,
+ * but Docker exposes it on host port 8081.
+ *
+ */
 
+const API_BASE_URL = "http://localhost:8081";
+
+function Events() {
   const navigate = useNavigate();
 
   // =========================================================
@@ -21,33 +37,35 @@ function Events() {
 
   const [error, setError] = useState("");
 
-
   // =========================================================
   // LOAD EVENTS
   // =========================================================
 
   useEffect(() => {
-
     let cancelled = false;
 
     const loadEvents = async () => {
-
       try {
-
         setLoading(true);
         setError("");
 
+        console.log(
+          `Loading events from: ${API_BASE_URL}/events`
+        );
+
         const response = await fetch(
-          "http://localhost:8080/events"
+          `${API_BASE_URL}/events`
         );
 
         if (!response.ok) {
           throw new Error(
-            "Failed to load events."
+            `Failed to load events. Server returned ${response.status}`
           );
         }
 
         const data = await response.json();
+
+        console.log("Events loaded successfully:", data);
 
         if (!cancelled) {
           setEvents(
@@ -56,28 +74,23 @@ function Events() {
               : []
           );
         }
-
-      } catch (error) {
-
+      } catch (err) {
         if (cancelled) {
           return;
         }
 
         console.error(
           "Error loading events:",
-          error
+          err
         );
 
         setError(
-          "Unable to load events. Please try again."
+          "Unable to connect to the booking server. Please make sure the backend is running."
         );
-
       } finally {
-
         if (!cancelled) {
           setLoading(false);
         }
-
       }
     };
 
@@ -86,23 +99,19 @@ function Events() {
     return () => {
       cancelled = true;
     };
-
   }, []);
-
 
   // =========================================================
   // CHECK LOGIN BEFORE SELECTING SEATS
   // =========================================================
 
   const handleSelectSeats = (eventId) => {
-
     const savedUser =
       localStorage.getItem(
         "loggedInUser"
       );
 
     if (!savedUser) {
-
       alert(
         "Please login before selecting seats."
       );
@@ -117,13 +126,11 @@ function Events() {
     );
   };
 
-
   // =========================================================
   // GET EVENT CATEGORIES
   // =========================================================
 
   const categories = useMemo(() => {
-
     const uniqueCategories = events
       .map((event) =>
         event.category
@@ -133,20 +140,26 @@ function Events() {
       .filter(Boolean);
 
     return [
-      ...new Set(uniqueCategories)
+      ...new Set(uniqueCategories),
     ];
-
   }, [events]);
-
 
   // =========================================================
   // FILTER EVENTS
   // =========================================================
 
   const filteredEvents = useMemo(() => {
+    const searchText =
+      search
+        .trim()
+        .toLowerCase();
+
+    const venueText =
+      venue
+        .trim()
+        .toLowerCase();
 
     return events.filter((event) => {
-
       const eventName =
         event.name || "";
 
@@ -156,63 +169,59 @@ function Events() {
       const eventCategory =
         event.category || "";
 
-
-      const searchText =
-        search.trim().toLowerCase();
-
-      const venueText =
-        venue.trim().toLowerCase();
-
-
       const matchesSearch =
         eventName
           .toLowerCase()
           .includes(searchText);
-
 
       const matchesVenue =
         eventVenue
           .toLowerCase()
           .includes(venueText);
 
-
       const matchesCategory =
         category === "" ||
-        eventCategory.toLowerCase() ===
+        eventCategory
+          .toLowerCase() ===
           category.toLowerCase();
-
 
       return (
         matchesSearch &&
         matchesVenue &&
         matchesCategory
       );
-
     });
-
   }, [
     events,
     search,
     venue,
-    category
+    category,
   ]);
-
 
   // =========================================================
   // FORMAT DATE
   // =========================================================
 
   const formatDate = (date) => {
-
     if (!date) {
       return "Date unavailable";
     }
 
     try {
+      const formattedDate =
+        new Date(
+          `${date}T00:00:00`
+        );
 
-      return new Date(
-        `${date}T00:00:00`
-      ).toLocaleDateString(
+      if (
+        Number.isNaN(
+          formattedDate.getTime()
+        )
+      ) {
+        return date;
+      }
+
+      return formattedDate.toLocaleDateString(
         "en-IN",
         {
           day: "2-digit",
@@ -220,34 +229,30 @@ function Events() {
           year: "numeric",
         }
       );
-
     } catch {
       return date;
     }
   };
-
 
   // =========================================================
   // FORMAT TIME
   // =========================================================
 
   const formatTime = (time) => {
-
     if (!time) {
       return "Time unavailable";
     }
 
     try {
-
       const [hours, minutes] =
         time.split(":");
 
-      const date =
-        new Date();
+      const date = new Date();
 
       date.setHours(
         Number(hours),
         Number(minutes),
+        0,
         0
       );
 
@@ -258,12 +263,10 @@ function Events() {
           minute: "2-digit",
         }
       );
-
     } catch {
       return time;
     }
   };
-
 
   // =========================================================
   // GET CATEGORY ICON
@@ -272,7 +275,6 @@ function Events() {
   const getCategoryIcon = (
     eventCategory
   ) => {
-
     const value =
       (eventCategory || "")
         .toLowerCase();
@@ -313,19 +315,24 @@ function Events() {
     return "🎟️";
   };
 
+  // =========================================================
+  // CLEAR FILTERS
+  // =========================================================
+
+  const clearFilters = () => {
+    setSearch("");
+    setVenue("");
+    setCategory("");
+  };
 
   // =========================================================
   // LOADING
   // =========================================================
 
   if (loading) {
-
     return (
-
       <div className="events-page">
-
         <div className="events-loading">
-
           <div className="events-spinner"></div>
 
           <h2>
@@ -333,30 +340,22 @@ function Events() {
           </h2>
 
           <p>
-            Finding the best experiences
-            for you.
+            Finding the best
+            experiences for you.
           </p>
-
         </div>
-
       </div>
-
     );
   }
-
 
   // =========================================================
   // ERROR
   // =========================================================
 
   if (error) {
-
     return (
-
       <div className="events-page">
-
         <div className="events-error">
-
           <div className="events-error-icon">
             ⚠️
           </div>
@@ -369,6 +368,17 @@ function Events() {
             {error}
           </p>
 
+          <p
+            style={{
+              fontSize: "0.9rem",
+              opacity: 0.7,
+            }}
+          >
+            Backend:
+            {" "}
+            {API_BASE_URL}
+          </p>
+
           <button
             type="button"
             className="events-retry-button"
@@ -378,25 +388,20 @@ function Events() {
           >
             Try Again
           </button>
-
         </div>
-
       </div>
-
     );
   }
-
 
   // =========================================================
   // EVENTS PAGE
   // =========================================================
 
   return (
-
     <div className="events-page">
 
       {/* =====================================================
-          HERO / HEADER
+          HERO
       ===================================================== */}
 
       <section className="events-hero">
@@ -404,7 +409,6 @@ function Events() {
         <div className="events-hero-glow events-hero-glow-one"></div>
 
         <div className="events-hero-glow events-hero-glow-two"></div>
-
 
         <div className="events-hero-content">
 
@@ -420,24 +424,21 @@ function Events() {
 
           </div>
 
-
           <h1>
             Upcoming
             <span> Events</span>
           </h1>
 
-
           <p>
-            Find your favorite movies, concerts
-            and exciting events. Choose your
-            perfect seat and book your tickets
-            with ease.
+            Find your favorite movies,
+            concerts and exciting events.
+            Choose your perfect seat and
+            book your tickets with ease.
           </p>
 
         </div>
 
       </section>
-
 
       {/* =====================================================
           FILTER SECTION
@@ -447,10 +448,7 @@ function Events() {
 
         <div className="events-filter-container">
 
-
-          {/* =================================================
-              SEARCH EVENT
-          ================================================= */}
+          {/* SEARCH EVENT */}
 
           <div className="events-search-box">
 
@@ -471,10 +469,7 @@ function Events() {
 
           </div>
 
-
-          {/* =================================================
-              SEARCH VENUE
-          ================================================= */}
+          {/* SEARCH VENUE */}
 
           <div className="events-search-box">
 
@@ -495,10 +490,7 @@ function Events() {
 
           </div>
 
-
-          {/* =================================================
-              CATEGORY
-          ================================================= */}
+          {/* CATEGORY */}
 
           <div className="events-category-box">
 
@@ -521,14 +513,12 @@ function Events() {
 
               {categories.map(
                 (item) => (
-
                   <option
                     key={item}
                     value={item}
                   >
                     {item}
                   </option>
-
                 )
               )}
 
@@ -536,35 +526,25 @@ function Events() {
 
           </div>
 
-
-          {/* =================================================
-              CLEAR FILTERS
-          ================================================= */}
+          {/* CLEAR */}
 
           {(search ||
             venue ||
             category) && (
-
             <button
               type="button"
               className="events-clear-button"
-              onClick={() => {
-
-                setSearch("");
-                setVenue("");
-                setCategory("");
-
-              }}
+              onClick={
+                clearFilters
+              }
             >
               Clear
             </button>
-
           )}
 
         </div>
 
       </section>
-
 
       {/* =====================================================
           EVENTS CONTENT
@@ -572,10 +552,7 @@ function Events() {
 
       <main className="events-content">
 
-
-        {/* =================================================
-            EVENTS HEADER
-        ================================================= */}
+        {/* HEADER */}
 
         <div className="events-content-header">
 
@@ -590,7 +567,6 @@ function Events() {
             </h2>
 
           </div>
-
 
           <div className="events-count">
 
@@ -608,7 +584,6 @@ function Events() {
 
         </div>
 
-
         {/* =================================================
             EVENT CARDS
         ================================================= */}
@@ -625,9 +600,7 @@ function Events() {
                   key={event.id}
                 >
 
-                  {/* =========================================
-                      EVENT TOP
-                  ========================================= */}
+                  {/* CARD TOP */}
 
                   <div className="event-card-top">
 
@@ -639,23 +612,15 @@ function Events() {
 
                     </div>
 
-
                     {event.category && (
-
                       <span className="event-category">
-
                         {event.category}
-
                       </span>
-
                     )}
 
                   </div>
 
-
-                  {/* =========================================
-                      EVENT INFORMATION
-                  ========================================= */}
+                  {/* EVENT DETAILS */}
 
                   <div className="event-details">
 
@@ -664,8 +629,7 @@ function Events() {
                         "Untitled Event"}
                     </h3>
 
-
-                    {/* Venue */}
+                    {/* VENUE */}
 
                     <div className="event-info-row">
 
@@ -688,8 +652,7 @@ function Events() {
 
                     </div>
 
-
-                    {/* Date */}
+                    {/* DATE */}
 
                     <div className="event-info-row">
 
@@ -713,8 +676,7 @@ function Events() {
 
                     </div>
 
-
-                    {/* Time */}
+                    {/* TIME */}
 
                     <div className="event-info-row">
 
@@ -740,10 +702,7 @@ function Events() {
 
                   </div>
 
-
-                  {/* =========================================
-                      EVENT FOOTER
-                  ========================================= */}
+                  {/* CARD FOOTER */}
 
                   <div className="event-card-footer">
 
@@ -763,7 +722,6 @@ function Events() {
                       </strong>
 
                     </div>
-
 
                     <button
                       type="button"
@@ -815,13 +773,9 @@ function Events() {
 
             <button
               type="button"
-              onClick={() => {
-
-                setSearch("");
-                setVenue("");
-                setCategory("");
-
-              }}
+              onClick={
+                clearFilters
+              }
             >
               View All Events
             </button>
@@ -831,7 +785,6 @@ function Events() {
         )}
 
       </main>
-
 
       {/* =====================================================
           BOTTOM CTA

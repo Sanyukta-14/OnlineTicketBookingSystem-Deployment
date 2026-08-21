@@ -3,71 +3,171 @@ import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import "../styles/Users.css";
 
-const API_URL = "http://localhost:8080/users";
+/* =========================================================
+   API CONFIGURATION
+   ========================================================= */
+
+/*
+  Docker configuration:
+
+  Browser
+      ↓
+  localhost:8081
+      ↓
+  Docker backend container
+      ↓
+  Spring Boot :8080
+
+  Therefore the React application must call port 8081.
+*/
+
+const API_BASE_URL = "http://localhost:8081";
+
+const USERS_API = `${API_BASE_URL}/users`;
+
+/* =========================================================
+   USERS PAGE
+   ========================================================= */
 
 function Users() {
   const navigate = useNavigate();
 
-  // =========================================================
-  // STATE
-  // =========================================================
+  /* =======================================================
+     STATE
+     ======================================================= */
 
   const [users, setUsers] = useState([]);
+
   const [loading, setLoading] = useState(true);
+
   const [error, setError] = useState("");
+
   const [success, setSuccess] = useState("");
+
   const [deleting, setDeleting] = useState(null);
+
   const [search, setSearch] = useState("");
 
-  // =========================================================
-  // LOAD USERS
-  // =========================================================
+  /* =======================================================
+     LOAD USERS
+     ======================================================= */
 
   useEffect(() => {
     let mounted = true;
+
+    const controller = new AbortController();
 
     const loadUsers = async () => {
       try {
         setLoading(true);
         setError("");
 
-        const response = await axios.get(API_URL);
+        console.log("====================================");
+        console.log("ADMIN USER MANAGEMENT");
+        console.log("Users API:", USERS_API);
+        console.log("====================================");
+
+        const response = await axios.get(USERS_API, {
+          headers: {
+            "Content-Type": "application/json",
+          },
+          timeout: 10000,
+          signal: controller.signal,
+        });
 
         if (!mounted) {
           return;
         }
 
-        setUsers(
-          Array.isArray(response.data)
-            ? response.data
-            : []
-        );
+        console.log("Users response:", response.data);
+
+        /* =================================================
+           SUPPORT DIFFERENT RESPONSE FORMATS
+           ================================================= */
+
+        let usersData = [];
+
+        if (Array.isArray(response.data)) {
+          usersData = response.data;
+        } else if (
+          Array.isArray(response.data?.content)
+        ) {
+          usersData = response.data.content;
+        } else if (
+          Array.isArray(response.data?.data)
+        ) {
+          usersData = response.data.data;
+        }
+
+        setUsers(usersData);
       } catch (error) {
-        console.error("Error loading users:", error);
+        if (
+          error.name === "CanceledError" ||
+          error.code === "ERR_CANCELED"
+        ) {
+          return;
+        }
+
+        console.error(
+          "Error loading admin users:",
+          error
+        );
 
         if (!mounted) {
           return;
         }
+
+        /* ===============================================
+           BACKEND RESPONSE ERROR
+           =============================================== */
 
         if (error.response) {
           const data = error.response.data;
 
-          if (typeof data === "string") {
+          console.error(
+            "Backend status:",
+            error.response.status
+          );
+
+          console.error(
+            "Backend response:",
+            data
+          );
+
+          if (typeof data === "string" && data.trim()) {
             setError(data);
           } else if (data?.message) {
             setError(data.message);
           } else if (data?.error) {
             setError(data.error);
           } else {
-            setError("Unable to load users.");
+            setError(
+              `Backend returned status ${error.response.status}.`
+            );
           }
-        } else if (error.request) {
-          setError(
-            "Unable to connect to the backend server. Make sure Spring Boot is running on port 8080."
-          );
-        } else {
-          setError("Unable to load users.");
+
+          return;
         }
+
+        /* ===============================================
+           NETWORK ERROR
+           =============================================== */
+
+        if (error.request) {
+          setError(
+            "Unable to connect to the Spring Boot backend at http://localhost:8081. Make sure the backend Docker container is running."
+          );
+
+          return;
+        }
+
+        /* ===============================================
+           OTHER ERROR
+           =============================================== */
+
+        setError(
+          "Unable to load users. Please try again."
+        );
       } finally {
         if (mounted) {
           setLoading(false);
@@ -79,12 +179,13 @@ function Users() {
 
     return () => {
       mounted = false;
+      controller.abort();
     };
   }, []);
 
-  // =========================================================
-  // DELETE USER
-  // =========================================================
+  /* =======================================================
+     DELETE USER
+     ======================================================= */
 
   const handleDeleteUser = async (userId) => {
     const confirmDelete = window.confirm(
@@ -100,7 +201,20 @@ function Users() {
       setError("");
       setSuccess("");
 
-      await axios.delete(`${API_URL}/${userId}`);
+      console.log(
+        "Deleting user:",
+        `${USERS_API}/${userId}`
+      );
+
+      await axios.delete(
+        `${USERS_API}/${userId}`,
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+          timeout: 10000,
+        }
+      );
 
       setUsers((previousUsers) =>
         previousUsers.filter(
@@ -108,110 +222,127 @@ function Users() {
         )
       );
 
-      setSuccess("User deleted successfully.");
+      setSuccess(
+        "User deleted successfully."
+      );
 
       setTimeout(() => {
         setSuccess("");
       }, 3000);
     } catch (error) {
-      console.error("Error deleting user:", error);
+      console.error(
+        "Error deleting user:",
+        error
+      );
 
       if (error.response) {
         const data = error.response.data;
 
-        if (typeof data === "string") {
+        if (
+          typeof data === "string" &&
+          data.trim()
+        ) {
           setError(data);
         } else if (data?.message) {
           setError(data.message);
         } else if (data?.error) {
           setError(data.error);
         } else {
-          setError("Unable to delete user.");
+          setError(
+            `Unable to delete user. Backend returned ${error.response.status}.`
+          );
         }
       } else if (error.request) {
         setError(
-          "Unable to connect to the backend server."
+          "Unable to connect to the Spring Boot backend."
         );
       } else {
-        setError("Unable to delete user.");
+        setError(
+          "Unable to delete user."
+        );
       }
     } finally {
       setDeleting(null);
     }
   };
 
-  // =========================================================
-  // STATISTICS
-  // =========================================================
+  /* =======================================================
+     STATISTICS
+     ======================================================= */
 
   const totalUsers = users.length;
 
   const adminUsers = users.filter(
     (user) =>
-      String(user.role || "")
+      String(user?.role || "")
         .trim()
         .toUpperCase() === "ADMIN"
   ).length;
 
-  const regularUsers = totalUsers - adminUsers;
+  const regularUsers =
+    totalUsers - adminUsers;
 
-  // =========================================================
-  // SEARCH
-  // =========================================================
+  /* =======================================================
+     SEARCH
+     ======================================================= */
 
-  const searchValue = search.trim().toLowerCase();
+  const searchValue =
+    search.trim().toLowerCase();
 
-  const filteredUsers = users.filter((user) => {
-    if (!searchValue) {
-      return true;
+  const filteredUsers = users.filter(
+    (user) => {
+      if (!searchValue) {
+        return true;
+      }
+
+      return (
+        String(user?.name || "")
+          .toLowerCase()
+          .includes(searchValue) ||
+
+        String(user?.email || "")
+          .toLowerCase()
+          .includes(searchValue) ||
+
+        String(user?.phone || "")
+          .toLowerCase()
+          .includes(searchValue) ||
+
+        String(user?.role || "")
+          .toLowerCase()
+          .includes(searchValue) ||
+
+        String(user?.id || "")
+          .toLowerCase()
+          .includes(searchValue)
+      );
     }
+  );
 
-    return (
-      String(user.name || "")
-        .toLowerCase()
-        .includes(searchValue) ||
-
-      String(user.email || "")
-        .toLowerCase()
-        .includes(searchValue) ||
-
-      String(user.phone || "")
-        .toLowerCase()
-        .includes(searchValue) ||
-
-      String(user.role || "")
-        .toLowerCase()
-        .includes(searchValue) ||
-
-      String(user.id || "")
-        .toLowerCase()
-        .includes(searchValue)
-    );
-  });
-
-  // =========================================================
-  // VIEW USER
-  // =========================================================
+  /* =======================================================
+     VIEW USER
+     ======================================================= */
 
   const handleViewUser = (userId) => {
     navigate(`/users/${userId}`);
   };
 
-  // =========================================================
-  // CLEAR SEARCH
-  // =========================================================
+  /* =======================================================
+     CLEAR SEARCH
+     ======================================================= */
 
   const handleClearSearch = () => {
     setSearch("");
   };
 
-  // =========================================================
-  // LOADING
-  // =========================================================
+  /* =======================================================
+     LOADING
+     ======================================================= */
 
   if (loading) {
     return (
       <div className="users-loading-page">
+
         <div className="users-loading-spinner"></div>
 
         <h2>
@@ -219,51 +350,58 @@ function Users() {
         </h2>
 
         <p>
-          Please wait while users are being loaded.
+          Connecting to TicketBook backend...
         </p>
+
       </div>
     );
   }
 
-  // =========================================================
-  // PAGE
-  // =========================================================
+  /* =======================================================
+     PAGE
+     ======================================================= */
 
   return (
     <div className="users-page">
 
-      {/* =====================================================
-          PAGE HEADER
-      ===================================================== */}
+      {/* =================================================
+          HEADER
+          ================================================= */}
 
       <div className="users-page-header">
 
         <div className="users-title-area">
+
           <h1>
             User Management
           </h1>
 
           <p>
-            View and manage all registered TicketBook users.
+            View and manage all registered
+            TicketBook users.
           </p>
+
         </div>
 
         <div className="users-header-count">
+
           <strong>
             {totalUsers}
           </strong>
 
           <span>
-            {totalUsers === 1 ? "User" : "Users"}
+            {totalUsers === 1
+              ? "User"
+              : "Users"}
           </span>
+
         </div>
 
       </div>
 
-
-      {/* =====================================================
+      {/* =================================================
           ERROR
-      ===================================================== */}
+          ================================================= */}
 
       {error && (
         <div className="users-alert users-alert-error">
@@ -287,10 +425,9 @@ function Users() {
         </div>
       )}
 
-
-      {/* =====================================================
+      {/* =================================================
           SUCCESS
-      ===================================================== */}
+          ================================================= */}
 
       {success && (
         <div className="users-alert users-alert-success">
@@ -314,10 +451,9 @@ function Users() {
         </div>
       )}
 
-
-      {/* =====================================================
+      {/* =================================================
           STATISTICS
-      ===================================================== */}
+          ================================================= */}
 
       <section className="users-stats">
 
@@ -345,7 +481,6 @@ function Users() {
 
         </div>
 
-
         <div className="users-stat-card">
 
           <div className="users-stat-icon">
@@ -369,7 +504,6 @@ function Users() {
           </div>
 
         </div>
-
 
         <div className="users-stat-card">
 
@@ -397,10 +531,9 @@ function Users() {
 
       </section>
 
-
-      {/* =====================================================
+      {/* =================================================
           ALL USERS
-      ===================================================== */}
+          ================================================= */}
 
       <section className="users-section">
 
@@ -418,10 +551,7 @@ function Users() {
 
           </div>
 
-
-          {/* =================================================
-              SEARCH
-          ================================================= */}
+          {/* SEARCH */}
 
           <div className="users-search">
 
@@ -457,10 +587,7 @@ function Users() {
 
         </div>
 
-
-        {/* =====================================================
-            SEARCH RESULT
-        ===================================================== */}
+        {/* SEARCH RESULT */}
 
         {search && (
           <div className="users-search-result">
@@ -482,10 +609,9 @@ function Users() {
           </div>
         )}
 
-
-        {/* =====================================================
+        {/* =================================================
             EMPTY STATE
-        ===================================================== */}
+            ================================================= */}
 
         {filteredUsers.length === 0 ? (
 
@@ -521,9 +647,9 @@ function Users() {
 
         ) : (
 
-          /* ===================================================
+          /* =================================================
              USERS TABLE
-          =================================================== */
+             ================================================= */
 
           <div className="users-table-wrapper">
 
@@ -561,152 +687,158 @@ function Users() {
 
               </thead>
 
-
               <tbody>
 
-                {filteredUsers.map((user) => {
+                {filteredUsers.map(
+                  (user) => {
 
-                  const role =
-                    String(user.role || "USER")
-                      .trim()
-                      .toUpperCase();
+                    const role =
+                      String(
+                        user?.role || "USER"
+                      )
+                        .trim()
+                        .toUpperCase();
 
-                  const isAdmin =
-                    role === "ADMIN";
+                    const isAdmin =
+                      role === "ADMIN";
 
-                  const userName =
-                    user.name || "Unknown User";
+                    const userName =
+                      user?.name ||
+                      "Unknown User";
 
-                  const initial =
-                    userName
-                      .charAt(0)
-                      .toUpperCase();
+                    const initial =
+                      userName
+                        .charAt(0)
+                        .toUpperCase();
 
-                  return (
-                    <tr key={user.id}>
+                    return (
+                      <tr
+                        key={user?.id}
+                      >
 
-                      {/* USER */}
+                        {/* USER */}
 
-                      <td>
+                        <td>
 
-                        <div className="users-table-user">
+                          <div className="users-table-user">
 
-                          <div className="users-avatar">
-                            {initial}
+                            <div className="users-avatar">
+                              {initial}
+                            </div>
+
+                            <div className="users-name">
+
+                              <strong>
+                                {userName}
+                              </strong>
+
+                              <span>
+                                {isAdmin
+                                  ? "Administrator"
+                                  : "Registered user"}
+                              </span>
+
+                            </div>
+
                           </div>
 
-                          <div className="users-name">
+                        </td>
 
-                            <strong>
-                              {userName}
-                            </strong>
+                        {/* EMAIL */}
 
-                            <span>
-                              {isAdmin
-                                ? "Administrator"
-                                : "Registered user"}
-                            </span>
+                        <td>
+
+                          <span className="users-email">
+                            {user?.email ||
+                              "No email available"}
+                          </span>
+
+                        </td>
+
+                        {/* PHONE */}
+
+                        <td>
+
+                          <span className="users-phone">
+                            {user?.phone ||
+                              "No phone available"}
+                          </span>
+
+                        </td>
+
+                        {/* ROLE */}
+
+                        <td>
+
+                          <span
+                            className={
+                              isAdmin
+                                ? "users-role users-role-admin"
+                                : "users-role users-role-user"
+                            }
+                          >
+                            {isAdmin
+                              ? "ADMIN"
+                              : "USER"}
+                          </span>
+
+                        </td>
+
+                        {/* USER ID */}
+
+                        <td>
+
+                          <span className="users-id">
+                            #{user?.id}
+                          </span>
+
+                        </td>
+
+                        {/* ACTIONS */}
+
+                        <td>
+
+                          <div className="users-actions">
+
+                            <button
+                              type="button"
+                              className="users-view-button"
+                              onClick={() =>
+                                handleViewUser(
+                                  user?.id
+                                )
+                              }
+                            >
+                              View
+                            </button>
+
+                            <button
+                              type="button"
+                              className="users-delete-button"
+                              onClick={() =>
+                                handleDeleteUser(
+                                  user?.id
+                                )
+                              }
+                              disabled={
+                                deleting ===
+                                user?.id
+                              }
+                            >
+                              {deleting ===
+                              user?.id
+                                ? "Deleting..."
+                                : "Delete"}
+                            </button>
 
                           </div>
 
-                        </div>
+                        </td>
 
-                      </td>
-
-
-                      {/* EMAIL */}
-
-                      <td>
-
-                        <span className="users-email">
-                          {user.email ||
-                            "No email available"}
-                        </span>
-
-                      </td>
-
-
-                      {/* PHONE */}
-
-                      <td>
-
-                        <span className="users-phone">
-                          {user.phone ||
-                            "No phone available"}
-                        </span>
-
-                      </td>
-
-
-                      {/* ROLE */}
-
-                      <td>
-
-                        <span
-                          className={
-                            isAdmin
-                              ? "users-role users-role-admin"
-                              : "users-role users-role-user"
-                          }
-                        >
-                          {isAdmin
-                            ? "ADMIN"
-                            : "USER"}
-                        </span>
-
-                      </td>
-
-
-                      {/* USER ID */}
-
-                      <td>
-
-                        <span className="users-id">
-                          #{user.id}
-                        </span>
-
-                      </td>
-
-
-                      {/* ACTIONS */}
-
-                      <td>
-
-                        <div className="users-actions">
-
-                          <button
-                            type="button"
-                            className="users-view-button"
-                            onClick={() =>
-                              handleViewUser(user.id)
-                            }
-                          >
-                            View
-                          </button>
-
-
-                          <button
-                            type="button"
-                            className="users-delete-button"
-                            onClick={() =>
-                              handleDeleteUser(user.id)
-                            }
-                            disabled={
-                              deleting === user.id
-                            }
-                          >
-                            {deleting === user.id
-                              ? "Deleting..."
-                              : "Delete"}
-                          </button>
-
-                        </div>
-
-                      </td>
-
-                    </tr>
-                  );
-                })}
+                      </tr>
+                    );
+                  }
+                )}
 
               </tbody>
 

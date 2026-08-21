@@ -6,8 +6,18 @@ import "../../styles/AdminLogin.css";
 // =========================================================
 // API CONFIGURATION
 // =========================================================
+//
+// Browser
+//    ↓
+// localhost:8081
+//    ↓
+// Docker port mapping
+//    ↓
+// Spring Boot container :8080
+//
+// =========================================================
 
-const API_BASE_URL = "http://localhost:8080";
+const API_BASE_URL = "http://localhost:8081";
 
 // =========================================================
 // ADMIN LOGIN
@@ -17,7 +27,7 @@ function AdminLogin() {
   const navigate = useNavigate();
 
   // =========================================================
-  // STATE
+  // STATES
   // =========================================================
 
   const [email, setEmail] = useState("");
@@ -33,6 +43,97 @@ function AdminLogin() {
   const clearAdminSession = () => {
     localStorage.removeItem("loggedInAdmin");
     localStorage.removeItem("adminId");
+  };
+
+  // =========================================================
+  // GET ERROR MESSAGE
+  // =========================================================
+
+  const getErrorMessage = (err) => {
+    console.error("Admin login error:", err);
+
+    // =======================================================
+    // BACKEND RESPONSE RECEIVED
+    // =======================================================
+
+    if (err.response) {
+      const status = err.response.status;
+      const data = err.response.data;
+
+      console.error("Backend status:", status);
+      console.error("Backend response:", data);
+
+      // -----------------------------------------------------
+      // BACKEND RETURNS OBJECT
+      // -----------------------------------------------------
+
+      if (data && typeof data === "object") {
+        if (data.message) {
+          return data.message;
+        }
+
+        if (data.error) {
+          return data.error;
+        }
+
+        if (data.details) {
+          return data.details;
+        }
+      }
+
+      // -----------------------------------------------------
+      // BACKEND RETURNS STRING
+      // -----------------------------------------------------
+
+      if (typeof data === "string" && data.trim()) {
+        return data;
+      }
+
+      // -----------------------------------------------------
+      // STATUS-SPECIFIC ERRORS
+      // -----------------------------------------------------
+
+      switch (status) {
+        case 400:
+          return "Invalid admin login request.";
+
+        case 401:
+          return "Invalid admin email or password.";
+
+        case 403:
+          return "Access denied. Admin privileges are required.";
+
+        case 404:
+          return "Admin login endpoint was not found.";
+
+        case 409:
+          return "Admin account conflict.";
+
+        case 500:
+          return "Server error. Please try again later.";
+
+        default:
+          return `Admin login failed. Server returned status ${status}.`;
+      }
+    }
+
+    // =======================================================
+    // REQUEST SENT BUT NO RESPONSE
+    // =======================================================
+
+    if (err.request) {
+      return (
+        "Unable to connect to the backend server. " +
+        "Please make sure Docker and Spring Boot are running " +
+        "and the backend is exposed on port 8081."
+      );
+    }
+
+    // =======================================================
+    // OTHER ERROR
+    // =======================================================
+
+    return "Something went wrong. Please try again.";
   };
 
   // =========================================================
@@ -52,7 +153,7 @@ function AdminLogin() {
     const cleanPassword = password.trim();
 
     // =======================================================
-    // EMAIL VALIDATION
+    // VALIDATE EMAIL
     // =======================================================
 
     if (!cleanEmail) {
@@ -60,8 +161,15 @@ function AdminLogin() {
       return;
     }
 
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(cleanEmail)) {
+      setError("Please enter a valid admin email address.");
+      return;
+    }
+
     // =======================================================
-    // PASSWORD VALIDATION
+    // VALIDATE PASSWORD
     // =======================================================
 
     if (!cleanPassword) {
@@ -69,11 +177,24 @@ function AdminLogin() {
       return;
     }
 
+    // =======================================================
+    // LOGIN REQUEST
+    // =======================================================
+
     try {
       setLoading(true);
 
+      console.log("========================================");
+      console.log("ADMIN LOGIN REQUEST");
+      console.log(
+        "URL:",
+        `${API_BASE_URL}/admin/login`
+      );
+      console.log("Email:", cleanEmail);
+      console.log("========================================");
+
       // =====================================================
-      // ADMIN LOGIN API
+      // CALL ADMIN LOGIN API
       // =====================================================
 
       const response = await axios.post(
@@ -86,6 +207,7 @@ function AdminLogin() {
           headers: {
             "Content-Type": "application/json",
           },
+          timeout: 10000,
         }
       );
 
@@ -95,54 +217,24 @@ function AdminLogin() {
 
       const admin = response.data;
 
-      console.log(
-        "========================================"
-      );
-
-      console.log(
-        "ADMIN LOGIN RESPONSE:"
-      );
-
+      console.log("========================================");
+      console.log("ADMIN LOGIN RESPONSE");
       console.log(admin);
-
-      console.log(
-        "========================================"
-      );
+      console.log("========================================");
 
       // =====================================================
       // VALIDATE RESPONSE
       // =====================================================
 
-      if (!admin) {
+      if (!admin || typeof admin !== "object") {
         setError(
-          "No admin information was received from the server."
+          "Invalid admin information received from the server."
         );
-
         return;
       }
 
       // =====================================================
       // FIND ADMIN ID
-      // =====================================================
-      //
-      // Supports different possible backend responses:
-      //
-      // {
-      //   id: 1
-      // }
-      //
-      // OR
-      //
-      // {
-      //   adminId: 1
-      // }
-      //
-      // OR
-      //
-      // {
-      //   userId: 1
-      // }
-      //
       // =====================================================
 
       const adminId =
@@ -152,13 +244,10 @@ function AdminLogin() {
         admin.ID ??
         null;
 
-      console.log(
-        "Detected Admin ID:",
-        adminId
-      );
+      console.log("Detected Admin ID:", adminId);
 
       // =====================================================
-      // ADMIN ID VALIDATION
+      // VALIDATE ADMIN ID
       // =====================================================
 
       if (
@@ -187,13 +276,10 @@ function AdminLogin() {
           ? admin.role.trim().toUpperCase()
           : "";
 
-      console.log(
-        "Detected Admin Role:",
-        role
-      );
+      console.log("Detected Admin Role:", role);
 
       // =====================================================
-      // ROLE VALIDATION
+      // VALIDATE ADMIN ROLE
       // =====================================================
 
       if (role !== "ADMIN") {
@@ -205,15 +291,13 @@ function AdminLogin() {
       }
 
       // =====================================================
-      // CLEAR OLD USER SESSION
+      // REMOVE OLD USER SESSION
       // =====================================================
 
-      localStorage.removeItem(
-        "loggedInUser"
-      );
+      localStorage.removeItem("loggedInUser");
 
       // =====================================================
-      // CLEAR OLD ADMIN SESSION
+      // REMOVE OLD ADMIN SESSION
       // =====================================================
 
       clearAdminSession();
@@ -225,37 +309,22 @@ function AdminLogin() {
       const adminSession = {
         ...admin,
 
-        // Standard ID
         id: adminId,
 
-        // Admin ID
         adminId: adminId,
 
-        // Standard role
         role: "ADMIN",
 
-        // Make sure email exists
-        email:
-          admin.email ||
-          cleanEmail,
+        email: admin.email || cleanEmail,
       };
 
-      console.log(
-        "========================================"
-      );
-
-      console.log(
-        "ADMIN SESSION TO SAVE:"
-      );
-
+      console.log("========================================");
+      console.log("ADMIN SESSION");
       console.log(adminSession);
-
-      console.log(
-        "========================================"
-      );
+      console.log("========================================");
 
       // =====================================================
-      // SAVE COMPLETE ADMIN SESSION
+      // SAVE ADMIN SESSION
       // =====================================================
 
       localStorage.setItem(
@@ -264,7 +333,7 @@ function AdminLogin() {
       );
 
       // =====================================================
-      // SAVE ADMIN ID SEPARATELY
+      // SAVE ADMIN ID
       // =====================================================
 
       localStorage.setItem(
@@ -273,41 +342,23 @@ function AdminLogin() {
       );
 
       // =====================================================
-      // VERIFY LOCAL STORAGE
+      // VERIFY SESSION
       // =====================================================
 
       const savedAdmin =
-        localStorage.getItem(
-          "loggedInAdmin"
-        );
+        localStorage.getItem("loggedInAdmin");
 
       const savedAdminId =
-        localStorage.getItem(
-          "adminId"
-        );
+        localStorage.getItem("adminId");
 
-      console.log(
-        "========================================"
-      );
-
-      console.log(
-        "SAVED ADMIN:"
-      );
-
-      console.log(savedAdmin);
-
-      console.log(
-        "SAVED ADMIN ID:"
-      );
-
-      console.log(savedAdminId);
-
-      console.log(
-        "========================================"
-      );
+      console.log("========================================");
+      console.log("ADMIN LOGIN SUCCESSFUL");
+      console.log("Saved Admin:", savedAdmin);
+      console.log("Saved Admin ID:", savedAdminId);
+      console.log("========================================");
 
       // =====================================================
-      // NOTIFY APP
+      // NOTIFY APPLICATION
       // =====================================================
 
       window.dispatchEvent(
@@ -315,139 +366,20 @@ function AdminLogin() {
       );
 
       // =====================================================
-      // GO TO ADMIN DASHBOARD
+      // NAVIGATE TO ADMIN DASHBOARD
       // =====================================================
 
       navigate("/admin", {
         replace: true,
       });
 
-    } catch (error) {
-      console.error(
-        "========================================"
-      );
+    } catch (err) {
+      console.error("========================================");
+      console.error("ADMIN LOGIN ERROR");
+      console.error(err);
+      console.error("========================================");
 
-      console.error(
-        "ADMIN LOGIN ERROR:"
-      );
-
-      console.error(error);
-
-      console.error(
-        "========================================"
-      );
-
-      // =====================================================
-      // DEFAULT ERROR
-      // =====================================================
-
-      let errorMessage =
-        "Admin login failed. Please try again.";
-
-      // =====================================================
-      // BACKEND RESPONSE ERROR
-      // =====================================================
-
-      if (error.response) {
-        const status =
-          error.response.status;
-
-        const data =
-          error.response.data;
-
-        console.error(
-          "Backend status:",
-          status
-        );
-
-        console.error(
-          "Backend response:",
-          data
-        );
-
-        // ---------------------------------------------------
-        // STRING RESPONSE
-        // ---------------------------------------------------
-
-        if (typeof data === "string") {
-          errorMessage = data;
-        }
-
-        // ---------------------------------------------------
-        // OBJECT RESPONSE
-        // ---------------------------------------------------
-
-        else if (
-          data &&
-          typeof data === "object"
-        ) {
-          if (data.message) {
-            errorMessage = data.message;
-          }
-
-          else if (data.error) {
-            errorMessage = data.error;
-          }
-
-          else if (data.details) {
-            errorMessage = data.details;
-          }
-        }
-
-        // ===================================================
-        // HTTP STATUS
-        // ===================================================
-
-        if (status === 400) {
-          errorMessage =
-            "Invalid login request. Please check your details.";
-        }
-
-        else if (status === 401) {
-          errorMessage =
-            "Invalid admin email or password.";
-        }
-
-        else if (status === 403) {
-          errorMessage =
-            "Access denied. Admin privileges are required.";
-        }
-
-        else if (status === 404) {
-          errorMessage =
-            "Admin login endpoint was not found.";
-        }
-
-        else if (status === 409) {
-          errorMessage =
-            "Admin account conflict. Please contact the administrator.";
-        }
-
-        else if (status >= 500) {
-          errorMessage =
-            "Server error. Please check your Spring Boot backend.";
-        }
-      }
-
-      // =====================================================
-      // REQUEST SENT BUT NO RESPONSE
-      // =====================================================
-
-      else if (error.request) {
-        errorMessage =
-          "Unable to connect to the backend. Please make sure Spring Boot is running on port 8080.";
-      }
-
-      // =====================================================
-      // OTHER ERROR
-      // =====================================================
-
-      else {
-        errorMessage =
-          "Something went wrong. Please try again.";
-      }
-
-      setError(errorMessage);
+      setError(getErrorMessage(err));
 
     } finally {
       setLoading(false);
@@ -461,15 +393,15 @@ function AdminLogin() {
   return (
     <div className="admin-login-page">
 
-      {/* =====================================================
+      {/* ===================================================
           LOGIN CARD
-      ===================================================== */}
+      =================================================== */}
 
       <div className="admin-login-card">
 
-        {/* ===================================================
+        {/* =================================================
             HEADER
-        =================================================== */}
+        ================================================= */}
 
         <div className="admin-login-header">
 
@@ -490,41 +422,37 @@ function AdminLogin() {
 
         </div>
 
-        {/* ===================================================
+        {/* =================================================
             ERROR MESSAGE
-        =================================================== */}
+        ================================================= */}
 
         {error && (
           <div
             className="admin-login-error"
             role="alert"
           >
-
-            <span
-              aria-hidden="true"
-            >
+            <span aria-hidden="true">
               ⚠️
             </span>
 
             <span>
               {error}
             </span>
-
           </div>
         )}
 
-        {/* ===================================================
+        {/* =================================================
             LOGIN FORM
-        =================================================== */}
+        ================================================= */}
 
         <form
           className="admin-login-form"
           onSubmit={handleAdminLogin}
         >
 
-          {/* =================================================
+          {/* ===============================================
               EMAIL
-          ================================================= */}
+          =============================================== */}
 
           <div className="form-group">
 
@@ -548,14 +476,12 @@ function AdminLogin() {
                 placeholder="Enter admin email"
                 value={email}
                 onChange={(event) => {
-                  setEmail(
-                    event.target.value
-                  );
-
+                  setEmail(event.target.value);
                   setError("");
                 }}
                 disabled={loading}
                 autoComplete="email"
+                maxLength={150}
                 required
               />
 
@@ -563,9 +489,9 @@ function AdminLogin() {
 
           </div>
 
-          {/* =================================================
+          {/* ===============================================
               PASSWORD
-          ================================================= */}
+          =============================================== */}
 
           <div className="form-group">
 
@@ -589,14 +515,12 @@ function AdminLogin() {
                 placeholder="Enter admin password"
                 value={password}
                 onChange={(event) => {
-                  setPassword(
-                    event.target.value
-                  );
-
+                  setPassword(event.target.value);
                   setError("");
                 }}
                 disabled={loading}
                 autoComplete="current-password"
+                maxLength={100}
                 required
               />
 
@@ -604,9 +528,9 @@ function AdminLogin() {
 
           </div>
 
-          {/* =================================================
+          {/* ===============================================
               LOGIN BUTTON
-          ================================================= */}
+          =============================================== */}
 
           <button
             type="submit"
@@ -640,9 +564,9 @@ function AdminLogin() {
 
         </form>
 
-        {/* ===================================================
+        {/* =================================================
             BACK TO USER LOGIN
-        =================================================== */}
+        ================================================= */}
 
         <button
           type="button"

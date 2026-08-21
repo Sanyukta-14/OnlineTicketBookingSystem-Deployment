@@ -2,20 +2,47 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 
+
+// =========================================================
+// API CONFIGURATION
+// =========================================================
+//
+// Docker:
+// Frontend  -> localhost:3000
+// Backend   -> localhost:8081
+// Container -> port 8080
+//
+// IMPORTANT:
+// Browser must use port 8081.
+// =========================================================
+
+const API_BASE_URL = "http://localhost:8081";
+
+
+// =========================================================
+// SEAT SELECTION
+// =========================================================
+
 function SeatSelection() {
   const { eventId } = useParams();
+
   const navigate = useNavigate();
+
 
   // =========================================================
   // STATES
   // =========================================================
 
   const [seats, setSeats] = useState([]);
+
   const [event, setEvent] = useState(null);
+
   const [selectedSeats, setSelectedSeats] = useState([]);
 
   const [loading, setLoading] = useState(true);
+
   const [error, setError] = useState("");
+
 
   // =========================================================
   // LOAD EVENT AND SEATS
@@ -24,10 +51,16 @@ function SeatSelection() {
   useEffect(() => {
     let isMounted = true;
 
+
     const loadData = async () => {
       try {
         setLoading(true);
         setError("");
+
+
+        // -----------------------------------------------------
+        // VALIDATE EVENT ID
+        // -----------------------------------------------------
 
         if (!eventId) {
           setError("Event information is missing.");
@@ -35,34 +68,56 @@ function SeatSelection() {
           return;
         }
 
+
         // -----------------------------------------------------
         // GET EVENT
         // -----------------------------------------------------
 
         const eventResponse = await axios.get(
-          `http://localhost:8080/events/${eventId}`
+          `${API_BASE_URL}/events/${eventId}`
         );
+
 
         // -----------------------------------------------------
         // GET SEATS
         // -----------------------------------------------------
 
         const seatResponse = await axios.get(
-          `http://localhost:8080/seats/event/${eventId}`
+          `${API_BASE_URL}/seats/event/${eventId}`
         );
+
+
+        // -----------------------------------------------------
+        // COMPONENT UNMOUNT CHECK
+        // -----------------------------------------------------
 
         if (!isMounted) {
           return;
         }
 
+
+        // -----------------------------------------------------
+        // SET EVENT
+        // -----------------------------------------------------
+
         setEvent(eventResponse.data);
 
-        const loadedSeats = Array.isArray(seatResponse.data)
+
+        // -----------------------------------------------------
+        // SET SEATS
+        // -----------------------------------------------------
+
+        const loadedSeats = Array.isArray(
+          seatResponse.data
+        )
           ? seatResponse.data
           : [];
 
+
         setSeats(loadedSeats);
+
         setSelectedSeats([]);
+
 
       } catch (err) {
         console.error(
@@ -70,27 +125,67 @@ function SeatSelection() {
           err
         );
 
+
         if (!isMounted) {
           return;
         }
 
+
+        // -----------------------------------------------------
+        // ERROR MESSAGE
+        // -----------------------------------------------------
+
         let errorMessage =
           "Unable to load event and seats.";
 
-        if (err.response?.data) {
-          if (typeof err.response.data === "string") {
-            errorMessage = err.response.data;
-          } else if (err.response.data?.message) {
-            errorMessage = err.response.data.message;
-          } else if (err.response.data?.error) {
-            errorMessage = err.response.data.error;
+
+        if (err.response) {
+          const responseData =
+            err.response.data;
+
+
+          if (
+            typeof responseData === "string" &&
+            responseData.trim()
+          ) {
+            errorMessage = responseData;
           }
-        } else if (err.request) {
-          errorMessage =
-            "Unable to connect to the backend server. Please make sure Spring Boot is running.";
+
+          else if (
+            responseData?.message
+          ) {
+            errorMessage =
+              responseData.message;
+          }
+
+          else if (
+            responseData?.error
+          ) {
+            errorMessage =
+              responseData.error;
+          }
+
+          else if (err.response.status === 404) {
+            errorMessage =
+              "Event or seats could not be found.";
+          }
+
+          else {
+            errorMessage =
+              `Unable to load event and seats. Server returned ${err.response.status}.`;
+          }
         }
 
+        else if (err.request) {
+          errorMessage =
+            "Unable to connect to the backend server. " +
+            "Please make sure the Docker backend is running " +
+            "on port 8081.";
+        }
+
+
         setError(errorMessage);
+
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -98,24 +193,36 @@ function SeatSelection() {
       }
     };
 
+
     loadData();
+
+
+    // -------------------------------------------------------
+    // CLEANUP
+    // -------------------------------------------------------
 
     return () => {
       isMounted = false;
     };
+
   }, [eventId]);
+
 
   // =========================================================
   // CHECK IF SEAT IS BOOKED
   // =========================================================
 
   const isSeatBooked = (seat) => {
-    const status = String(seat?.status || "")
+    const status = String(
+      seat?.status || ""
+    )
       .trim()
       .toUpperCase();
 
+
     return status === "BOOKED";
   };
+
 
   // =========================================================
   // GET SEAT NUMBER
@@ -128,54 +235,95 @@ function SeatSelection() {
     );
   };
 
+
   // =========================================================
   // HANDLE SEAT CLICK
   // =========================================================
 
   const handleSeatClick = (seat) => {
+
+    // -------------------------------------------------------
+    // BOOKED SEAT
+    // -------------------------------------------------------
+
     if (isSeatBooked(seat)) {
       return;
     }
+
+
+    // -------------------------------------------------------
+    // INVALID SEAT
+    // -------------------------------------------------------
 
     if (!seat?.id) {
       return;
     }
 
-    setSelectedSeats((previousSeats) => {
-      const alreadySelected =
-        previousSeats.includes(seat.id);
 
-      if (alreadySelected) {
-        return previousSeats.filter(
-          (id) => id !== seat.id
-        );
+    // -------------------------------------------------------
+    // SELECT / DESELECT
+    // -------------------------------------------------------
+
+    setSelectedSeats(
+      (previousSeats) => {
+
+        const alreadySelected =
+          previousSeats.includes(
+            seat.id
+          );
+
+
+        if (alreadySelected) {
+          return previousSeats.filter(
+            (id) => id !== seat.id
+          );
+        }
+
+
+        return [
+          ...previousSeats,
+          seat.id,
+        ];
       }
-
-      return [
-        ...previousSeats,
-        seat.id,
-      ];
-    });
+    );
   };
+
 
   // =========================================================
   // CONTINUE TO BOOKING
   // =========================================================
 
   const continueBooking = () => {
+
+    // -------------------------------------------------------
+    // CHECK LOGIN
+    // -------------------------------------------------------
+
     const savedUser =
-      localStorage.getItem("loggedInUser");
+      localStorage.getItem(
+        "loggedInUser"
+      );
+
 
     if (!savedUser) {
+
       alert(
         "Please login before booking tickets."
       );
 
+
       navigate("/login");
+
       return;
     }
 
+
+    // -------------------------------------------------------
+    // CHECK SELECTED SEATS
+    // -------------------------------------------------------
+
     if (selectedSeats.length === 0) {
+
       alert(
         "Please select at least one seat."
       );
@@ -183,13 +331,23 @@ function SeatSelection() {
       return;
     }
 
-    const unavailableSeat = seats.find(
-      (seat) =>
-        selectedSeats.includes(seat.id) &&
-        isSeatBooked(seat)
-    );
+
+    // -------------------------------------------------------
+    // CHECK IF ANY SELECTED SEAT BECAME BOOKED
+    // -------------------------------------------------------
+
+    const unavailableSeat =
+      seats.find(
+        (seat) =>
+          selectedSeats.includes(
+            seat.id
+          ) &&
+          isSeatBooked(seat)
+      );
+
 
     if (unavailableSeat) {
+
       alert(
         `Seat ${
           unavailableSeat.seatNumber ||
@@ -197,102 +355,152 @@ function SeatSelection() {
         } is already booked. Please select another seat.`
       );
 
-      setSelectedSeats((previousSeats) =>
-        previousSeats.filter(
-          (id) => id !== unavailableSeat.id
-        )
+
+      setSelectedSeats(
+        (previousSeats) =>
+          previousSeats.filter(
+            (id) =>
+              id !==
+              unavailableSeat.id
+          )
       );
+
 
       return;
     }
 
+
+    // -------------------------------------------------------
+    // CREATE SEAT ID LIST
+    // -------------------------------------------------------
+
     const seatIds =
       selectedSeats.join(",");
+
+
+    // -------------------------------------------------------
+    // NAVIGATE TO BOOKING
+    // -------------------------------------------------------
 
     navigate(
       `/booking?eventId=${eventId}&seats=${seatIds}`
     );
   };
 
+
   // =========================================================
   // GET SEAT CLASS
   // =========================================================
 
   const getSeatClass = (seat) => {
+
     if (isSeatBooked(seat)) {
       return "seat booked";
     }
 
-    if (selectedSeats.includes(seat.id)) {
+
+    if (
+      selectedSeats.includes(
+        seat.id
+      )
+    ) {
       return "seat selected";
     }
 
+
     return "seat available";
   };
+
 
   // =========================================================
   // PRICE CALCULATION
   // =========================================================
 
-  const pricePerSeat = Number(
-    event?.ticketPrice || 0
-  );
+  const pricePerSeat =
+    Number(
+      event?.ticketPrice || 0
+    );
+
 
   const totalAmount =
-    selectedSeats.length * pricePerSeat;
+    selectedSeats.length *
+    pricePerSeat;
+
 
   // =========================================================
   // SELECTED SEAT NAMES
   // =========================================================
 
-  const selectedSeatNames = seats
-    .filter((seat) =>
-      selectedSeats.includes(seat.id)
-    )
-    .map((seat) =>
-      getSeatNumber(seat)
-    );
+  const selectedSeatNames =
+    seats
+      .filter(
+        (seat) =>
+          selectedSeats.includes(
+            seat.id
+          )
+      )
+      .map(
+        (seat) =>
+          getSeatNumber(seat)
+      );
+
 
   // =========================================================
-  // SORT SEATS
+  // GET ROW SEATS
   // =========================================================
 
   const getRowSeats = (row) => {
+
     return seats
       .filter((seat) => {
-        const seatNumber = String(
-          seat?.seatNumber || ""
-        );
+
+        const seatNumber =
+          String(
+            seat?.seatNumber || ""
+          );
+
 
         return seatNumber
           .toUpperCase()
           .startsWith(row);
       })
+
       .sort((a, b) => {
+
         const numberA =
           parseInt(
-            String(a?.seatNumber || "").substring(1),
+            String(
+              a?.seatNumber || ""
+            ).substring(1),
             10
           ) || 0;
 
+
         const numberB =
           parseInt(
-            String(b?.seatNumber || "").substring(1),
+            String(
+              b?.seatNumber || ""
+            ).substring(1),
             10
           ) || 0;
+
 
         return numberA - numberB;
       });
   };
+
 
   // =========================================================
   // LOADING
   // =========================================================
 
   if (loading) {
+
     return (
       <div className="seat-page-message">
+
         <div className="seat-loading-card">
+
           <div className="seat-loading-spinner"></div>
 
           <h2>
@@ -300,33 +508,42 @@ function SeatSelection() {
           </h2>
 
           <p>
-            Please wait while we prepare the seating layout.
+            Please wait while we prepare
+            the seating layout.
           </p>
+
         </div>
+
       </div>
     );
   }
+
 
   // =========================================================
   // ERROR
   // =========================================================
 
   if (error) {
+
     return (
       <div className="seat-page-message">
+
         <div className="seat-error-card">
 
           <div className="seat-error-icon">
             !
           </div>
 
+
           <h2>
             Something went wrong
           </h2>
 
+
           <p>
             {error}
           </p>
+
 
           <button
             type="button"
@@ -339,9 +556,11 @@ function SeatSelection() {
           </button>
 
         </div>
+
       </div>
     );
   }
+
 
   // =========================================================
   // PAGE
@@ -350,11 +569,12 @@ function SeatSelection() {
   return (
     <div className="seat-selection-page">
 
-      {/* =====================================================
-          BACK BUTTON
-      ===================================================== */}
-
       <div className="seat-page-container">
+
+
+        {/* ===================================================
+            BACK BUTTON
+        =================================================== */}
 
         <button
           type="button"
@@ -363,9 +583,13 @@ function SeatSelection() {
             navigate("/events")
           }
         >
-          <span>←</span>
+          <span>
+            ←
+          </span>
+
           Back to Events
         </button>
+
 
         {/* ===================================================
             EVENT HEADER
@@ -379,21 +603,29 @@ function SeatSelection() {
               🎬
             </div>
 
+
             <div className="seat-event-title">
 
               <span className="seat-event-category">
-                {event?.category || "EVENT"}
+                {event?.category ||
+                  "EVENT"}
               </span>
 
+
               <h1>
-                {event?.name || "Event"}
+                {event?.name ||
+                  "Event"}
               </h1>
 
             </div>
 
           </div>
 
+
           <div className="seat-event-details">
+
+
+            {/* DATE */}
 
             <div className="seat-event-detail">
 
@@ -401,19 +633,25 @@ function SeatSelection() {
                 📅
               </span>
 
+
               <div>
+
                 <small>
                   DATE
                 </small>
+
 
                 <strong>
                   {event?.date ||
                     "Date not available"}
                 </strong>
+
               </div>
 
             </div>
 
+
+            {/* TIME */}
 
             <div className="seat-event-detail">
 
@@ -421,19 +659,25 @@ function SeatSelection() {
                 🕐
               </span>
 
+
               <div>
+
                 <small>
                   TIME
                 </small>
+
 
                 <strong>
                   {event?.time ||
                     "Time not available"}
                 </strong>
+
               </div>
 
             </div>
 
+
+            {/* VENUE */}
 
             <div className="seat-event-detail">
 
@@ -441,19 +685,25 @@ function SeatSelection() {
                 📍
               </span>
 
+
               <div>
+
                 <small>
                   VENUE
                 </small>
+
 
                 <strong>
                   {event?.venue ||
                     "Venue not available"}
                 </strong>
+
               </div>
 
             </div>
 
+
+            {/* PRICE */}
 
             <div className="seat-event-detail">
 
@@ -461,14 +711,18 @@ function SeatSelection() {
                 💰
               </span>
 
+
               <div>
+
                 <small>
                   PRICE
                 </small>
 
+
                 <strong>
                   ₹{pricePerSeat.toFixed(2)}
                 </strong>
+
               </div>
 
             </div>
@@ -484,23 +738,29 @@ function SeatSelection() {
 
         <section className="seat-booking-area">
 
+
           {/* =================================================
               SEAT MAP
           ================================================= */}
 
           <div className="seat-map-card">
 
+
             <div className="seat-map-header">
 
               <div>
+
                 <span className="seat-section-label">
                   SELECT YOUR SEATS
                 </span>
 
+
                 <h2>
                   Choose your perfect spot
                 </h2>
+
               </div>
+
 
               <span className="seat-count">
                 {selectedSeats.length} selected
@@ -517,9 +777,11 @@ function SeatSelection() {
 
               <div className="screen-glow"></div>
 
+
               <div className="screen">
                 SCREEN
               </div>
+
 
               <span className="screen-label">
                 All eyes on the screen
@@ -534,70 +796,81 @@ function SeatSelection() {
 
             <div className="seat-layout">
 
-              {["A", "B", "C", "D", "E"].map(
-                (row) => {
+              {[
+                "A",
+                "B",
+                "C",
+                "D",
+                "E",
+              ].map((row) => {
 
-                  const rowSeats =
-                    getRowSeats(row);
+                const rowSeats =
+                  getRowSeats(row);
 
-                  return (
-                    <div
-                      className="seat-row"
-                      key={row}
-                    >
 
-                      <div className="row-label">
-                        {row}
-                      </div>
+                return (
+                  <div
+                    className="seat-row"
+                    key={row}
+                  >
 
-                      <div className="seat-row-buttons">
+                    <div className="row-label">
+                      {row}
+                    </div>
 
-                        {rowSeats.map(
-                          (seat) => {
 
-                            const booked =
-                              isSeatBooked(seat);
+                    <div className="seat-row-buttons">
 
-                            const selected =
-                              selectedSeats.includes(
-                                seat.id
-                              );
+                      {rowSeats.map(
+                        (seat) => {
 
-                            return (
-                              <button
-                                type="button"
-                                key={seat.id}
-                                className={getSeatClass(
-                                  seat
-                                )}
-                                onClick={() =>
-                                  handleSeatClick(
-                                    seat
-                                  )
-                                }
-                                disabled={booked}
-                                title={
-                                  booked
-                                    ? "Seat already booked"
-                                    : selected
-                                    ? "Click to deselect"
-                                    : "Click to select"
-                                }
-                              >
-                                {getSeatNumber(
-                                  seat
-                                )}
-                              </button>
+                          const booked =
+                            isSeatBooked(
+                              seat
                             );
-                          }
-                        )}
 
-                      </div>
+
+                          const selected =
+                            selectedSeats.includes(
+                              seat.id
+                            );
+
+
+                          return (
+                            <button
+                              type="button"
+                              key={seat.id}
+                              className={getSeatClass(
+                                seat
+                              )}
+                              onClick={() =>
+                                handleSeatClick(
+                                  seat
+                                )
+                              }
+                              disabled={booked}
+                              title={
+                                booked
+                                  ? "Seat already booked"
+                                  : selected
+                                  ? "Click to deselect"
+                                  : "Click to select"
+                              }
+                            >
+                              {getSeatNumber(
+                                seat
+                              )}
+                            </button>
+                          );
+
+                        }
+                      )}
 
                     </div>
-                  );
-                }
-              )}
+
+                  </div>
+                );
+              })}
 
             </div>
 
@@ -609,18 +882,35 @@ function SeatSelection() {
             <div className="seat-legend">
 
               <div className="legend-item">
+
                 <span className="legend-box available"></span>
-                <span>Available</span>
+
+                <span>
+                  Available
+                </span>
+
               </div>
 
+
               <div className="legend-item">
+
                 <span className="legend-box selected"></span>
-                <span>Selected</span>
+
+                <span>
+                  Selected
+                </span>
+
               </div>
 
+
               <div className="legend-item">
+
                 <span className="legend-box booked"></span>
-                <span>Booked</span>
+
+                <span>
+                  Booked
+                </span>
+
               </div>
 
             </div>
@@ -634,11 +924,13 @@ function SeatSelection() {
 
           <aside className="seat-summary-card">
 
+
             <div className="summary-header">
 
               <span>
                 YOUR BOOKING
               </span>
+
 
               <h2>
                 Booking Summary
@@ -647,7 +939,7 @@ function SeatSelection() {
             </div>
 
 
-            {/* Selected Seats */}
+            {/* SELECTED SEATS */}
 
             <div className="summary-selected">
 
@@ -656,6 +948,7 @@ function SeatSelection() {
                 <strong>
                   Selected Seats
                 </strong>
+
 
                 <span>
                   {selectedSeats.length}
@@ -670,12 +963,14 @@ function SeatSelection() {
 
                   {selectedSeatNames.map(
                     (seatName) => (
+
                       <span
                         key={seatName}
                         className="selected-seat-item"
                       >
                         {seatName}
                       </span>
+
                     )
                   )}
 
@@ -692,7 +987,7 @@ function SeatSelection() {
             </div>
 
 
-            {/* Price */}
+            {/* PRICE DETAILS */}
 
             <div className="summary-price-details">
 
@@ -701,6 +996,7 @@ function SeatSelection() {
                 <span>
                   Seats
                 </span>
+
 
                 <strong>
                   {selectedSeats.length}
@@ -715,6 +1011,7 @@ function SeatSelection() {
                   Price per seat
                 </span>
 
+
                 <strong>
                   ₹{pricePerSeat.toFixed(2)}
                 </strong>
@@ -724,13 +1021,14 @@ function SeatSelection() {
             </div>
 
 
-            {/* Total */}
+            {/* TOTAL */}
 
             <div className="summary-total">
 
               <span>
                 Total Amount
               </span>
+
 
               <strong>
                 ₹{totalAmount.toFixed(2)}
@@ -739,7 +1037,7 @@ function SeatSelection() {
             </div>
 
 
-            {/* Continue */}
+            {/* CONTINUE */}
 
             <button
               type="button"
@@ -750,7 +1048,11 @@ function SeatSelection() {
               }
             >
               Continue Booking
-              <span>→</span>
+
+              <span>
+                →
+              </span>
+
             </button>
 
 
@@ -768,5 +1070,6 @@ function SeatSelection() {
     </div>
   );
 }
+
 
 export default SeatSelection;

@@ -1,406 +1,335 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import "../styles/Register.css";
+
+// =========================================================
+// API CONFIGURATION
+// =========================================================
+//
+// Browser
+//    ↓
+// localhost:8081
+//    ↓
+// Docker
+//    ↓
+// Spring Boot container :8080
+//
+// =========================================================
+
+const API_BASE_URL = "http://localhost:8081";
+
+// =========================================================
+// REGISTER COMPONENT
+// =========================================================
 
 function Register() {
-
   const navigate = useNavigate();
-
 
   // =========================================================
   // STATES
   // =========================================================
 
   const [name, setName] = useState("");
-
   const [email, setEmail] = useState("");
-
   const [phone, setPhone] = useState("");
-
   const [password, setPassword] = useState("");
-
-  const [confirmPassword, setConfirmPassword] =
-    useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const [loading, setLoading] = useState(false);
-
   const [error, setError] = useState("");
-
   const [success, setSuccess] = useState("");
 
+  // =========================================================
+  // CLEAR MESSAGES
+  // =========================================================
+
+  const clearMessages = () => {
+    setError("");
+    setSuccess("");
+  };
+
+  // =========================================================
+  // GET BACKEND ERROR MESSAGE
+  // =========================================================
+
+  const getErrorMessage = (err) => {
+    // =======================================================
+    // SERVER RESPONDED
+    // =======================================================
+
+    if (err.response) {
+      const status = err.response.status;
+      const data = err.response.data;
+
+      console.error("Backend status:", status);
+      console.error("Backend response:", data);
+
+      // -----------------------------------------------------
+      // JSON RESPONSE
+      // -----------------------------------------------------
+
+      if (data && typeof data === "object") {
+        if (data.message) {
+          return data.message;
+        }
+
+        if (data.error) {
+          return data.error;
+        }
+
+        if (data.details) {
+          return data.details;
+        }
+      }
+
+      // -----------------------------------------------------
+      // STRING RESPONSE
+      // -----------------------------------------------------
+
+      if (typeof data === "string" && data.trim()) {
+        return data;
+      }
+
+      // -----------------------------------------------------
+      // STATUS-SPECIFIC MESSAGES
+      // -----------------------------------------------------
+
+      switch (status) {
+        case 400:
+          return "Invalid registration details.";
+
+        case 409:
+          return "An account with this email already exists.";
+
+        case 404:
+          return "Registration endpoint was not found.";
+
+        case 500:
+          return "Server error. Please try again later.";
+
+        default:
+          return "Registration failed. Please try again.";
+      }
+    }
+
+    // =======================================================
+    // NETWORK ERROR
+    // =======================================================
+
+    if (err.request) {
+      return (
+        "Unable to connect to the backend server. " +
+        "Please make sure Docker and the Spring Boot backend are running on port 8081."
+      );
+    }
+
+    // =======================================================
+    // OTHER ERROR
+    // =======================================================
+
+    return "Something went wrong. Please try again.";
+  };
 
   // =========================================================
   // REGISTER USER
   // =========================================================
 
-  const handleRegister = async (e) => {
+  const handleRegister = async (event) => {
+    event.preventDefault();
 
-    e.preventDefault();
-
-    setError("");
-    setSuccess("");
-
+    clearMessages();
 
     // =======================================================
     // VALIDATE NAME
     // =======================================================
 
-    const trimmedName =
-      name.trim();
+    const trimmedName = name.trim();
 
     if (!trimmedName) {
-
-      setError(
-        "Please enter your name."
-      );
-
+      setError("Please enter your name.");
       return;
     }
 
     if (trimmedName.length < 2) {
-
-      setError(
-        "Name must contain at least 2 characters."
-      );
-
+      setError("Name must contain at least 2 characters.");
       return;
     }
-
 
     // =======================================================
     // VALIDATE EMAIL
     // =======================================================
 
-    const trimmedEmail =
-      email.trim().toLowerCase();
+    const trimmedEmail = email.trim().toLowerCase();
 
     if (!trimmedEmail) {
-
-      setError(
-        "Please enter your email."
-      );
-
+      setError("Please enter your email.");
       return;
     }
 
-
-    // Correct email pattern
-    const emailPattern =
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
+    // Correct email validation
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailPattern.test(trimmedEmail)) {
-
-      setError(
-        "Please enter a valid email address."
-      );
-
+      setError("Please enter a valid email address.");
       return;
     }
-
 
     // =======================================================
     // VALIDATE PHONE
     // =======================================================
 
-    const trimmedPhone =
-      phone.trim();
+    const trimmedPhone = phone.trim();
 
     if (!trimmedPhone) {
-
-      setError(
-        "Please enter your phone number."
-      );
-
+      setError("Please enter your phone number.");
       return;
     }
-
 
     if (!/^[0-9]{10}$/.test(trimmedPhone)) {
-
-      setError(
-        "Phone number must contain exactly 10 digits."
-      );
-
+      setError("Phone number must contain exactly 10 digits.");
       return;
     }
-
 
     // =======================================================
     // VALIDATE PASSWORD
     // =======================================================
 
-    if (!password.trim()) {
+    const trimmedPassword = password.trim();
 
-      setError(
-        "Please enter a password."
-      );
-
+    if (!trimmedPassword) {
+      setError("Please enter a password.");
       return;
     }
 
-
-    if (password.trim().length < 4) {
-
-      setError(
-        "Password must contain at least 4 characters."
-      );
-
+    if (trimmedPassword.length < 4) {
+      setError("Password must contain at least 4 characters.");
       return;
     }
-
 
     // =======================================================
     // VALIDATE CONFIRM PASSWORD
     // =======================================================
 
-    if (!confirmPassword.trim()) {
-
-      setError(
-        "Please confirm your password."
-      );
-
+    if (!confirmPassword) {
+      setError("Please confirm your password.");
       return;
     }
-
 
     if (password !== confirmPassword) {
-
-      setError(
-        "Passwords do not match."
-      );
-
+      setError("Passwords do not match.");
       return;
     }
-
 
     // =======================================================
     // USER DATA
     // =======================================================
     //
+    // IMPORTANT:
     // Do NOT send role from frontend.
     //
-    // Backend UserService automatically sets:
+    // Backend should assign:
     //
     // role = USER
     //
     // =======================================================
 
     const userData = {
-
       name: trimmedName,
-
       email: trimmedEmail,
-
       phone: trimmedPhone,
-
-      password: password.trim(),
+      password: trimmedPassword,
     };
-
 
     // =======================================================
     // CREATE USER
     // =======================================================
 
     try {
-
       setLoading(true);
 
+      console.log("========================================");
+      console.log("USER REGISTRATION");
+      console.log(
+        "Registration URL:",
+        `${API_BASE_URL}/users`
+      );
+      console.log("User data:", {
+        name: trimmedName,
+        email: trimmedEmail,
+        phone: trimmedPhone,
+      });
+      console.log("========================================");
 
-      const response =
-        await axios.post(
-          "http://localhost:8080/users",
-          userData,
-          {
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-          }
-        );
+      // =====================================================
+      // POST REQUEST
+      // =====================================================
 
+      const response = await axios.post(
+        `${API_BASE_URL}/users`,
+        userData,
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+          timeout: 10000,
+        }
+      );
+
+      // =====================================================
+      // SUCCESS RESPONSE
+      // =====================================================
 
       console.log(
         "User registered successfully:",
         response.data
       );
 
-
       // =====================================================
-      // SUCCESS
+      // SUCCESS MESSAGE
       // =====================================================
 
       setSuccess(
         "Account created successfully! Redirecting to login..."
       );
 
-
       // =====================================================
       // CLEAR FORM
       // =====================================================
 
       setName("");
-
       setEmail("");
-
       setPhone("");
-
       setPassword("");
-
       setConfirmPassword("");
-
 
       // =====================================================
       // REDIRECT TO LOGIN
       // =====================================================
 
       setTimeout(() => {
-
-        navigate("/login");
-
+        navigate("/login", {
+          replace: true,
+        });
       }, 1500);
 
-
     } catch (err) {
+      console.error("========================================");
+      console.error("REGISTRATION ERROR:");
+      console.error(err);
+      console.error("========================================");
 
-      console.error(
-        "Registration error:",
-        err
-      );
-
-
-      let errorMessage =
-        "Registration failed. Please try again.";
-
-
-      // =====================================================
-      // BACKEND RESPONSE ERROR
-      // =====================================================
-
-      if (err.response) {
-
-        const status =
-          err.response.status;
-
-        const data =
-          err.response.data;
-
-
-        // ---------------------------------------------------
-        // BACKEND RETURNS JSON
-        // ---------------------------------------------------
-
-        if (
-          data &&
-          typeof data === "object"
-        ) {
-
-          if (data.message) {
-
-            errorMessage =
-              data.message;
-
-          } else if (data.error) {
-
-            errorMessage =
-              data.error;
-          }
-
-        }
-
-
-        // ---------------------------------------------------
-        // BACKEND RETURNS STRING
-        // ---------------------------------------------------
-
-        else if (
-          typeof data === "string" &&
-          data.trim()
-        ) {
-
-          errorMessage =
-            data;
-        }
-
-
-        // ---------------------------------------------------
-        // 409 DUPLICATE EMAIL
-        // ---------------------------------------------------
-
-        if (status === 409) {
-
-          errorMessage =
-            "An account with this email already exists.";
-        }
-
-
-        // ---------------------------------------------------
-        // 400 BAD REQUEST
-        // ---------------------------------------------------
-
-        else if (status === 400) {
-
-          if (
-            !data ||
-            typeof data !== "object" ||
-            !data.message
-          ) {
-
-            errorMessage =
-              "Invalid registration details.";
-          }
-        }
-
-
-        // ---------------------------------------------------
-        // 500 SERVER ERROR
-        // ---------------------------------------------------
-
-        else if (status === 500) {
-
-          errorMessage =
-            "Server error. Please try again.";
-        }
-      }
-
-
-      // =====================================================
-      // BACKEND NOT RUNNING
-      // =====================================================
-
-      else if (err.request) {
-
-        errorMessage =
-          "Unable to connect to the backend server. Make sure Spring Boot is running.";
-      }
-
-
-      // =====================================================
-      // OTHER ERROR
-      // =====================================================
-
-      else {
-
-        errorMessage =
-          "Something went wrong. Please try again.";
-      }
-
-
-      setError(errorMessage);
-
+      setError(getErrorMessage(err));
     } finally {
-
       setLoading(false);
     }
   };
-
 
   // =========================================================
   // PAGE
   // =========================================================
 
   return (
-
     <div className="register-page">
 
       {/* =====================================================
@@ -409,71 +338,66 @@ function Register() {
 
       <div className="register-card">
 
-
         {/* ===================================================
             HEADER
         =================================================== */}
 
         <div className="register-header">
 
-          <div className="register-icon">
+          <div
+            className="register-icon"
+            aria-hidden="true"
+          >
             🎟️
           </div>
-
 
           <h1>
             Create Account
           </h1>
 
-
           <p>
-            Register for your Ticket Booking account
+            Register for your TicketBook account
           </p>
 
         </div>
-
 
         {/* ===================================================
             ERROR MESSAGE
         =================================================== */}
 
         {error && (
-
-          <div className="register-error">
-
-            <span>
+          <div
+            className="register-error"
+            role="alert"
+          >
+            <span aria-hidden="true">
               ⚠️
             </span>
 
             <span>
               {error}
             </span>
-
           </div>
-
         )}
-
 
         {/* ===================================================
             SUCCESS MESSAGE
         =================================================== */}
 
         {success && (
-
-          <div className="register-success">
-
-            <span>
+          <div
+            className="register-success"
+            role="status"
+          >
+            <span aria-hidden="true">
               ✓
             </span>
 
             <span>
               {success}
             </span>
-
           </div>
-
         )}
-
 
         {/* ===================================================
             REGISTER FORM
@@ -483,7 +407,6 @@ function Register() {
           className="register-form"
           onSubmit={handleRegister}
         >
-
 
           {/* =================================================
               NAME
@@ -495,36 +418,34 @@ function Register() {
               Full Name
             </label>
 
-
             <div className="input-wrapper">
 
-              <span className="input-icon">
+              <span
+                className="input-icon"
+                aria-hidden="true"
+              >
                 👤
               </span>
 
-
               <input
                 id="name"
+                name="name"
                 type="text"
                 placeholder="Enter your full name"
                 value={name}
-                onChange={(e) => {
-
-                  setName(
-                    e.target.value
-                  );
-
-                  setError("");
-
+                onChange={(event) => {
+                  setName(event.target.value);
+                  clearMessages();
                 }}
                 disabled={loading}
                 autoComplete="name"
+                maxLength={100}
+                required
               />
 
             </div>
 
           </div>
-
 
           {/* =================================================
               EMAIL
@@ -536,36 +457,34 @@ function Register() {
               Email Address
             </label>
 
-
             <div className="input-wrapper">
 
-              <span className="input-icon">
+              <span
+                className="input-icon"
+                aria-hidden="true"
+              >
                 ✉️
               </span>
 
-
               <input
                 id="email"
+                name="email"
                 type="email"
                 placeholder="Enter your email"
                 value={email}
-                onChange={(e) => {
-
-                  setEmail(
-                    e.target.value
-                  );
-
-                  setError("");
-
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  clearMessages();
                 }}
                 disabled={loading}
                 autoComplete="email"
+                maxLength={150}
+                required
               />
 
             </div>
 
           </div>
-
 
           {/* =================================================
               PHONE
@@ -577,46 +496,40 @@ function Register() {
               Phone Number
             </label>
 
-
             <div className="input-wrapper">
 
-              <span className="input-icon">
+              <span
+                className="input-icon"
+                aria-hidden="true"
+              >
                 📱
               </span>
 
-
               <input
                 id="phone"
+                name="phone"
                 type="tel"
                 inputMode="numeric"
                 placeholder="Enter 10 digit phone number"
                 value={phone}
-                onChange={(e) => {
-
+                onChange={(event) => {
                   const value =
-                    e.target.value.replace(
-                      /\D/g,
-                      ""
-                    );
-
+                    event.target.value.replace(/\D/g, "");
 
                   if (value.length <= 10) {
-
                     setPhone(value);
-
-                    setError("");
+                    clearMessages();
                   }
-
                 }}
                 disabled={loading}
                 maxLength={10}
                 autoComplete="tel"
+                required
               />
 
             </div>
 
           </div>
-
 
           {/* =================================================
               PASSWORD
@@ -628,36 +541,33 @@ function Register() {
               Password
             </label>
 
-
             <div className="input-wrapper">
 
-              <span className="input-icon">
+              <span
+                className="input-icon"
+                aria-hidden="true"
+              >
                 🔒
               </span>
 
-
               <input
                 id="password"
+                name="password"
                 type="password"
                 placeholder="Enter password"
                 value={password}
-                onChange={(e) => {
-
-                  setPassword(
-                    e.target.value
-                  );
-
-                  setError("");
-
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  clearMessages();
                 }}
                 disabled={loading}
                 autoComplete="new-password"
+                required
               />
 
             </div>
 
           </div>
-
 
           {/* =================================================
               CONFIRM PASSWORD
@@ -669,36 +579,33 @@ function Register() {
               Confirm Password
             </label>
 
-
             <div className="input-wrapper">
 
-              <span className="input-icon">
+              <span
+                className="input-icon"
+                aria-hidden="true"
+              >
                 🔐
               </span>
 
-
               <input
                 id="confirmPassword"
+                name="confirmPassword"
                 type="password"
                 placeholder="Confirm your password"
                 value={confirmPassword}
-                onChange={(e) => {
-
-                  setConfirmPassword(
-                    e.target.value
-                  );
-
-                  setError("");
-
+                onChange={(event) => {
+                  setConfirmPassword(event.target.value);
+                  clearMessages();
                 }}
                 disabled={loading}
                 autoComplete="new-password"
+                required
               />
 
             </div>
 
           </div>
-
 
           {/* =================================================
               REGISTER BUTTON
@@ -711,34 +618,30 @@ function Register() {
           >
 
             {loading ? (
-
               <>
-
-                <span className="login-spinner">
-                </span>
+                <span
+                  className="login-spinner"
+                  aria-hidden="true"
+                />
 
                 Creating Account...
-
               </>
-
             ) : (
-
               <>
-
                 Create Account
 
-                <span className="button-arrow">
+                <span
+                  className="button-arrow"
+                  aria-hidden="true"
+                >
                   →
                 </span>
-
               </>
-
             )}
 
           </button>
 
         </form>
-
 
         {/* ===================================================
             LOGIN LINK
@@ -750,20 +653,16 @@ function Register() {
             Already have an account?
           </p>
 
-
           <button
             type="button"
             className="register-link"
-            onClick={() =>
-              navigate("/login")
-            }
+            onClick={() => navigate("/login")}
             disabled={loading}
           >
             Login
           </button>
 
         </div>
-
 
         {/* ===================================================
             BACK TO HOME
@@ -772,9 +671,7 @@ function Register() {
         <button
           type="button"
           className="back-home-button"
-          onClick={() =>
-            navigate("/")
-          }
+          onClick={() => navigate("/")}
           disabled={loading}
         >
           ← Back to Home

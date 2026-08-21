@@ -3,155 +3,144 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../styles/Login.css";
 
+// =========================================================
+// API CONFIGURATION
+// =========================================================
+//
+// Docker backend is exposed on port 8081.
+//
+// Frontend
+//     ↓
+// http://localhost:8081
+//
+// Backend container
+//     ↓
+// port 8080
+//
+// Therefore React must call localhost:8081.
+//
+// =========================================================
+
+const API_BASE_URL = "http://localhost:8081";
+
+// =========================================================
+// LOGIN
+// =========================================================
+
 function Login() {
-
   const navigate = useNavigate();
-
 
   // =========================================================
   // STATES
   // =========================================================
 
   const [email, setEmail] = useState("");
-
   const [password, setPassword] = useState("");
 
   const [loading, setLoading] = useState(false);
-
   const [error, setError] = useState("");
 
-
   // =========================================================
-  // LOGIN
+  // HANDLE LOGIN
   // =========================================================
 
-  const handleLogin = async (e) => {
-
-    e.preventDefault();
+  const handleLogin = async (event) => {
+    event.preventDefault();
 
     setError("");
 
+    // =======================================================
+    // CLEAN INPUT
+    // =======================================================
+
+    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedPassword = password.trim();
 
     // =======================================================
     // VALIDATE EMAIL
     // =======================================================
 
-    const trimmedEmail =
-      email.trim().toLowerCase();
-
-
     if (!trimmedEmail) {
-
-      setError(
-        "Please enter your email."
-      );
-
+      setError("Please enter your email.");
       return;
     }
 
-
-    // =======================================================
-    // VALIDATE EMAIL FORMAT
-    // =======================================================
-
-    const emailPattern =
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailPattern.test(trimmedEmail)) {
-
-      setError(
-        "Please enter a valid email address."
-      );
-
+      setError("Please enter a valid email address.");
       return;
     }
-
 
     // =======================================================
     // VALIDATE PASSWORD
     // =======================================================
 
-    if (!password.trim()) {
-
-      setError(
-        "Please enter your password."
-      );
-
+    if (!trimmedPassword) {
+      setError("Please enter your password.");
       return;
     }
-
 
     // =======================================================
     // LOGIN REQUEST
     // =======================================================
 
     try {
-
       setLoading(true);
 
+      console.log("========================================");
+      console.log("USER LOGIN");
+      console.log("Login URL:", `${API_BASE_URL}/users/login`);
+      console.log("Email:", trimmedEmail);
+      console.log("========================================");
 
-      const response =
-        await axios.post(
-          "http://localhost:8080/users/login",
-          {
-            email: trimmedEmail,
-            password: password.trim(),
+      const response = await axios.post(
+        `${API_BASE_URL}/users/login`,
+        {
+          email: trimmedEmail,
+          password: trimmedPassword,
+        },
+        {
+          headers: {
+            "Content-Type": "application/json",
           },
-          {
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-          }
-        );
-
-
-      // =====================================================
-      // GET USER FROM BACKEND
-      // =====================================================
-
-      const user =
-        response.data;
-
-
-      console.log(
-        "Login successful:",
-        user
+          timeout: 10000,
+        }
       );
 
+      // =====================================================
+      // BACKEND RESPONSE
+      // =====================================================
+
+      const user = response.data;
+
+      console.log("========================================");
+      console.log("LOGIN SUCCESSFUL");
+      console.log("User:", user);
+      console.log("========================================");
 
       // =====================================================
       // VALIDATE RESPONSE
       // =====================================================
 
       if (!user || !user.id) {
-
         setError(
-          "Invalid response received from server."
+          "Invalid response received from the server."
         );
 
         return;
       }
 
-
       // =====================================================
-      // CHECK ROLE
-      // =====================================================
-      //
-      // Normal user login should not be used to access
-      // the admin dashboard.
-      //
-      // If an ADMIN tries to use the normal login page,
-      // direct them to the admin login.
-      //
+      // CHECK ADMIN ROLE
       // =====================================================
 
-      if (
-        user.role &&
-        user.role.trim().toUpperCase() === "ADMIN"
-      ) {
+      const userRole =
+        typeof user.role === "string"
+          ? user.role.trim().toUpperCase()
+          : "";
 
+      if (userRole === "ADMIN") {
         setError(
           "Administrator account detected. Please use the Admin Login."
         );
@@ -159,197 +148,190 @@ function Login() {
         return;
       }
 
+      // =====================================================
+      // CREATE USER SESSION
+      // =====================================================
+
+      const userSession = {
+        ...user,
+        id: user.id,
+        role: userRole || "USER",
+        email: user.email || trimmedEmail,
+      };
+
+      console.log("========================================");
+      console.log("USER SESSION");
+      console.log(userSession);
+      console.log("========================================");
 
       // =====================================================
-      // SAVE LOGGED-IN USER
+      // SAVE USER
       // =====================================================
 
       localStorage.setItem(
         "loggedInUser",
-        JSON.stringify(user)
+        JSON.stringify(userSession)
       );
-
 
       // =====================================================
       // REMOVE OLD ADMIN SESSION
       // =====================================================
 
-      localStorage.removeItem(
-        "loggedInAdmin"
-      );
-
+      localStorage.removeItem("loggedInAdmin");
+      localStorage.removeItem("adminId");
 
       // =====================================================
-      // INFORM APP THAT LOGIN OCCURRED
+      // VERIFY USER SESSION
+      // =====================================================
+
+      const savedUser =
+        localStorage.getItem("loggedInUser");
+
+      console.log("========================================");
+      console.log("SAVED USER");
+      console.log(savedUser);
+      console.log("========================================");
+
+      // =====================================================
+      // NOTIFY APPLICATION
       // =====================================================
 
       window.dispatchEvent(
         new Event("authChange")
       );
 
-
-      console.log(
-        `Welcome ${user.name}!`
-      );
-
-
       // =====================================================
-      // GO TO HOME PAGE
+      // REDIRECT
       // =====================================================
 
-      navigate("/");
+      navigate("/", {
+        replace: true,
+      });
 
     } catch (err) {
-
-      console.error(
-        "Login error:",
-        err
-      );
-
+      console.error("========================================");
+      console.error("USER LOGIN ERROR:");
+      console.error(err);
+      console.error("========================================");
 
       let errorMessage =
         "Login failed. Please try again.";
-
 
       // =====================================================
       // BACKEND RESPONSE ERROR
       // =====================================================
 
       if (err.response) {
+        const status = err.response.status;
+        const data = err.response.data;
 
-        const status =
-          err.response.status;
-
-        const data =
-          err.response.data;
-
+        console.error("Backend status:", status);
+        console.error("Backend response:", data);
 
         // ---------------------------------------------------
-        // BACKEND RETURNS JSON
+        // JSON RESPONSE
         // ---------------------------------------------------
 
         if (
           data &&
           typeof data === "object"
         ) {
-
           if (data.message) {
-
-            errorMessage =
-              data.message;
-
+            errorMessage = data.message;
           } else if (data.error) {
-
-            errorMessage =
-              data.error;
+            errorMessage = data.error;
+          } else if (data.details) {
+            errorMessage = data.details;
           }
         }
 
-
         // ---------------------------------------------------
-        // BACKEND RETURNS STRING
+        // STRING RESPONSE
         // ---------------------------------------------------
 
         else if (
           typeof data === "string" &&
           data.trim()
         ) {
-
-          errorMessage =
-            data;
+          errorMessage = data;
         }
 
-
         // ---------------------------------------------------
-        // BAD REQUEST
+        // STATUS 400
         // ---------------------------------------------------
 
         if (status === 400) {
-
           errorMessage =
             "Invalid login details.";
         }
 
-
         // ---------------------------------------------------
-        // UNAUTHORIZED
+        // STATUS 401
         // ---------------------------------------------------
 
         else if (status === 401) {
-
           errorMessage =
             "Invalid email or password.";
         }
 
+        // ---------------------------------------------------
+        // STATUS 403
+        // ---------------------------------------------------
+
+        else if (status === 403) {
+          errorMessage =
+            "Access denied.";
+        }
 
         // ---------------------------------------------------
-        // NOT FOUND
+        // STATUS 404
         // ---------------------------------------------------
 
         else if (status === 404) {
-
           errorMessage =
-            "User not found.";
+            "User login endpoint was not found.";
         }
 
-
         // ---------------------------------------------------
-        // SERVER ERROR
+        // STATUS 500
         // ---------------------------------------------------
 
-        else if (status === 500) {
-
-          // Keep a useful backend message if one exists.
-          if (
-            !data ||
-            typeof data !== "object" ||
-            (!data.message && !data.error)
-          ) {
-
-            errorMessage =
-              "Server error. Please try again.";
-          }
+        else if (status >= 500) {
+          errorMessage =
+            "Server error. Please check your Spring Boot backend.";
         }
       }
 
-
       // =====================================================
-      // BACKEND NOT RUNNING
+      // NETWORK ERROR
       // =====================================================
 
       else if (err.request) {
-
         errorMessage =
-          "Unable to connect to the backend server. Make sure Spring Boot is running.";
+          "Unable to connect to the backend server. Please make sure Docker and the Spring Boot backend are running on port 8081.";
       }
-
 
       // =====================================================
       // OTHER ERROR
       // =====================================================
 
       else {
-
         errorMessage =
           "Something went wrong. Please try again.";
       }
 
-
       setError(errorMessage);
 
     } finally {
-
       setLoading(false);
     }
   };
-
 
   // =========================================================
   // PAGE
   // =========================================================
 
   return (
-
     <div className="login-page">
 
       {/* =====================================================
@@ -357,7 +339,6 @@ function Login() {
       ===================================================== */}
 
       <div className="login-card">
-
 
         {/* ===================================================
             HEADER
@@ -369,11 +350,9 @@ function Login() {
             🎟️
           </div>
 
-
           <h1>
             Welcome Back
           </h1>
-
 
           <p>
             Login to your TicketBook account
@@ -381,16 +360,17 @@ function Login() {
 
         </div>
 
-
         {/* ===================================================
             ERROR MESSAGE
         =================================================== */}
 
         {error && (
+          <div
+            className="login-error"
+            role="alert"
+          >
 
-          <div className="login-error">
-
-            <span>
+            <span aria-hidden="true">
               ⚠️
             </span>
 
@@ -399,9 +379,7 @@ function Login() {
             </span>
 
           </div>
-
         )}
-
 
         {/* ===================================================
             LOGIN FORM
@@ -411,7 +389,6 @@ function Login() {
           className="login-form"
           onSubmit={handleLogin}
         >
-
 
           {/* =================================================
               EMAIL
@@ -423,36 +400,33 @@ function Login() {
               Email Address
             </label>
 
-
             <div className="input-wrapper">
 
-              <span className="input-icon">
+              <span
+                className="input-icon"
+                aria-hidden="true"
+              >
                 ✉️
               </span>
 
-
               <input
                 id="email"
+                name="email"
                 type="email"
                 placeholder="Enter your email"
                 value={email}
-                onChange={(e) => {
-
-                  setEmail(
-                    e.target.value
-                  );
-
+                onChange={(event) => {
+                  setEmail(event.target.value);
                   setError("");
-
                 }}
                 disabled={loading}
                 autoComplete="email"
+                required
               />
 
             </div>
 
           </div>
-
 
           {/* =================================================
               PASSWORD
@@ -464,36 +438,33 @@ function Login() {
               Password
             </label>
 
-
             <div className="input-wrapper">
 
-              <span className="input-icon">
+              <span
+                className="input-icon"
+                aria-hidden="true"
+              >
                 🔒
               </span>
 
-
               <input
                 id="password"
+                name="password"
                 type="password"
                 placeholder="Enter your password"
                 value={password}
-                onChange={(e) => {
-
-                  setPassword(
-                    e.target.value
-                  );
-
+                onChange={(event) => {
+                  setPassword(event.target.value);
                   setError("");
-
                 }}
                 disabled={loading}
                 autoComplete="current-password"
+                required
               />
 
             </div>
 
           </div>
-
 
           {/* =================================================
               LOGIN BUTTON
@@ -506,47 +477,40 @@ function Login() {
           >
 
             {loading ? (
-
               <>
-
-                <span className="login-spinner">
-                </span>
+                <span
+                  className="login-spinner"
+                  aria-hidden="true"
+                />
 
                 Logging in...
-
               </>
-
             ) : (
-
               <>
-
                 Login
 
-                <span className="button-arrow">
+                <span
+                  className="button-arrow"
+                  aria-hidden="true"
+                >
                   →
                 </span>
-
               </>
-
             )}
 
           </button>
 
         </form>
 
-
         {/* ===================================================
             DIVIDER
         =================================================== */}
 
         <div className="login-divider">
-
           <span>
             OR
           </span>
-
         </div>
-
 
         {/* ===================================================
             REGISTER
@@ -558,20 +522,16 @@ function Login() {
             Don't have an account?
           </p>
 
-
           <button
             type="button"
             className="register-link"
-            onClick={() =>
-              navigate("/register")
-            }
+            onClick={() => navigate("/register")}
             disabled={loading}
           >
             Create Account
           </button>
 
         </div>
-
 
         {/* ===================================================
             ADMIN LOGIN
@@ -583,20 +543,16 @@ function Login() {
             Are you an administrator?
           </p>
 
-
           <button
             type="button"
             className="admin-link"
-            onClick={() =>
-              navigate("/admin/login")
-            }
+            onClick={() => navigate("/admin/login")}
             disabled={loading}
           >
             Admin Login
           </button>
 
         </div>
-
 
         {/* ===================================================
             BACK TO HOME
@@ -605,9 +561,7 @@ function Login() {
         <button
           type="button"
           className="back-home-button"
-          onClick={() =>
-            navigate("/")
-          }
+          onClick={() => navigate("/")}
           disabled={loading}
         >
           ← Back to Home

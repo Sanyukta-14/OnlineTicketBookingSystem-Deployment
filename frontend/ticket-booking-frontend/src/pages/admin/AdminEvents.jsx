@@ -3,10 +3,23 @@ import axios from "axios";
 import "../../styles/AdminEvents.css";
 
 // =========================================================
-// API URL
+// API CONFIGURATION
 // =========================================================
 
-const API_URL = "http://localhost:8080/events";
+// IMPORTANT:
+// Docker maps:
+// Windows localhost:8081 -> Docker backend:8080
+//
+// Therefore React running in the browser MUST use 8081.
+//
+// DO NOT use:
+// http://localhost:8080/events
+//
+// USE:
+// http://localhost:8081/events
+// =========================================================
+
+const API_URL = "http://localhost:8081/events";
 
 // =========================================================
 // EMPTY FORM
@@ -26,6 +39,7 @@ const EMPTY_FORM = {
 // =========================================================
 
 function AdminEvents() {
+
   // =========================================================
   // STATE
   // =========================================================
@@ -55,7 +69,9 @@ function AdminEvents() {
   // =========================================================
 
   const getErrorMessage = (error, defaultMessage) => {
+
     if (error?.response) {
+
       const data = error.response.data;
 
       if (typeof data === "string") {
@@ -74,9 +90,10 @@ function AdminEvents() {
     }
 
     if (error?.request) {
+
       return (
         "Unable to connect to the backend server. " +
-        "Make sure Spring Boot is running on port 8080."
+        "Docker backend should be running on http://localhost:8081."
       );
     }
 
@@ -88,10 +105,21 @@ function AdminEvents() {
   // =========================================================
 
   useEffect(() => {
+
     let cancelled = false;
 
     const fetchEvents = async () => {
+
       try {
+
+        setLoading(true);
+        setError("");
+
+        console.log(
+          "Loading events from:",
+          API_URL
+        );
+
         const response = await axios.get(API_URL);
 
         if (cancelled) {
@@ -103,13 +131,22 @@ function AdminEvents() {
           : [];
 
         setEvents(eventData);
-        setError("");
+
+        console.log(
+          "Events loaded successfully:",
+          eventData
+        );
+
       } catch (error) {
+
         if (cancelled) {
           return;
         }
 
-        console.error("Error loading events:", error);
+        console.error(
+          "Error loading events:",
+          error
+        );
 
         setError(
           getErrorMessage(
@@ -117,11 +154,15 @@ function AdminEvents() {
             "Unable to load events."
           )
         );
+
       } finally {
+
         if (!cancelled) {
           setLoading(false);
         }
+
       }
+
     };
 
     fetchEvents();
@@ -129,6 +170,7 @@ function AdminEvents() {
     return () => {
       cancelled = true;
     };
+
   }, []);
 
   // =========================================================
@@ -136,10 +178,18 @@ function AdminEvents() {
   // =========================================================
 
   const loadEvents = async () => {
+
     try {
+
       setRefreshing(true);
+
       setError("");
       setSuccess("");
+
+      console.log(
+        "Refreshing events from:",
+        API_URL
+      );
 
       const response = await axios.get(API_URL);
 
@@ -156,7 +206,9 @@ function AdminEvents() {
       setTimeout(() => {
         setSuccess("");
       }, 3000);
+
     } catch (error) {
+
       console.error(
         "Error refreshing events:",
         error
@@ -168,9 +220,13 @@ function AdminEvents() {
           "Unable to refresh events."
         )
       );
+
     } finally {
+
       setRefreshing(false);
+
     }
+
   };
 
   // =========================================================
@@ -178,7 +234,11 @@ function AdminEvents() {
   // =========================================================
 
   const handleChange = (event) => {
-    const { name, value } = event.target;
+
+    const {
+      name,
+      value,
+    } = event.target;
 
     setForm((previousForm) => ({
       ...previousForm,
@@ -194,6 +254,7 @@ function AdminEvents() {
   // =========================================================
 
   const resetForm = () => {
+
     setForm({
       ...EMPTY_FORM,
     });
@@ -209,28 +270,49 @@ function AdminEvents() {
   // =========================================================
 
   const validateForm = () => {
+
     if (!form.name.trim()) {
-      setError("Please enter the event name.");
+
+      setError(
+        "Please enter the event name."
+      );
+
       return false;
     }
 
     if (!form.category.trim()) {
-      setError("Please enter the event category.");
+
+      setError(
+        "Please enter the event category."
+      );
+
       return false;
     }
 
     if (!form.date) {
-      setError("Please select the event date.");
+
+      setError(
+        "Please select the event date."
+      );
+
       return false;
     }
 
     if (!form.time) {
-      setError("Please select the event time.");
+
+      setError(
+        "Please select the event time."
+      );
+
       return false;
     }
 
     if (!form.venue.trim()) {
-      setError("Please enter the event venue.");
+
+      setError(
+        "Please enter the event venue."
+      );
+
       return false;
     }
 
@@ -238,7 +320,11 @@ function AdminEvents() {
       form.ticketPrice === "" ||
       Number(form.ticketPrice) <= 0
     ) {
-      setError("Please enter a valid ticket price.");
+
+      setError(
+        "Please enter a valid ticket price."
+      );
+
       return false;
     }
 
@@ -250,6 +336,7 @@ function AdminEvents() {
   // =========================================================
 
   const handleSubmit = async (event) => {
+
     event.preventDefault();
 
     setError("");
@@ -260,15 +347,24 @@ function AdminEvents() {
     }
 
     const eventData = {
+
       name: form.name.trim(),
+
       date: form.date,
+
       time: form.time,
+
       venue: form.venue.trim(),
-      ticketPrice: Number(form.ticketPrice),
+
+      ticketPrice: Number(
+        form.ticketPrice
+      ),
+
       category: form.category.trim(),
     };
 
     try {
+
       setSaving(true);
 
       // =====================================================
@@ -276,27 +372,37 @@ function AdminEvents() {
       // =====================================================
 
       if (editingId !== null) {
+
+        console.log(
+          "Updating event:",
+          `${API_URL}/${editingId}`
+        );
+
         const response = await axios.put(
           `${API_URL}/${editingId}`,
           eventData,
           {
             headers: {
-              "Content-Type": "application/json",
+              "Content-Type":
+                "application/json",
             },
           }
         );
 
-        setEvents((previousEvents) =>
-          previousEvents.map((existingEvent) =>
-            existingEvent.id === editingId
-              ? response.data
-              : existingEvent
-          )
+        setEvents(
+          (previousEvents) =>
+            previousEvents.map(
+              (existingEvent) =>
+                existingEvent.id === editingId
+                  ? response.data
+                  : existingEvent
+            )
         );
 
         setSuccess(
           "Event updated successfully."
         );
+
       }
 
       // =====================================================
@@ -304,20 +410,29 @@ function AdminEvents() {
       // =====================================================
 
       else {
+
+        console.log(
+          "Creating event:",
+          API_URL
+        );
+
         const response = await axios.post(
           API_URL,
           eventData,
           {
             headers: {
-              "Content-Type": "application/json",
+              "Content-Type":
+                "application/json",
             },
           }
         );
 
-        setEvents((previousEvents) => [
-          ...previousEvents,
-          response.data,
-        ]);
+        setEvents(
+          (previousEvents) => [
+            ...previousEvents,
+            response.data,
+          ]
+        );
 
         setSuccess(
           "Event created successfully."
@@ -325,7 +440,7 @@ function AdminEvents() {
       }
 
       // =====================================================
-      // RESET FORM AFTER SUCCESS
+      // RESET FORM
       // =====================================================
 
       setForm({
@@ -337,7 +452,9 @@ function AdminEvents() {
       setTimeout(() => {
         setSuccess("");
       }, 3000);
+
     } catch (error) {
+
       console.error(
         "Error saving event:",
         error
@@ -349,9 +466,13 @@ function AdminEvents() {
           "Unable to save event."
         )
       );
+
     } finally {
+
       setSaving(false);
+
     }
+
   };
 
   // =========================================================
@@ -359,18 +480,24 @@ function AdminEvents() {
   // =========================================================
 
   const handleEdit = (event) => {
+
     setEditingId(event.id);
 
     setForm({
-      name: event.name || "",
 
-      date: event.date || "",
+      name:
+        event.name || "",
 
-      time: event.time
-        ? event.time.substring(0, 5)
-        : "",
+      date:
+        event.date || "",
 
-      venue: event.venue || "",
+      time:
+        event.time
+          ? event.time.substring(0, 5)
+          : "",
+
+      venue:
+        event.venue || "",
 
       ticketPrice:
         event.ticketPrice ?? "",
@@ -386,6 +513,7 @@ function AdminEvents() {
       top: 0,
       behavior: "smooth",
     });
+
   };
 
   // =========================================================
@@ -393,32 +521,43 @@ function AdminEvents() {
   // =========================================================
 
   const handleDelete = async (eventId) => {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to delete this event?\n\n" +
+
+    const confirmDelete =
+      window.confirm(
+        "Are you sure you want to delete this event?\n\n" +
         "All seats belonging to this event will also be deleted."
-    );
+      );
 
     if (!confirmDelete) {
       return;
     }
 
     try {
+
       setDeleting(eventId);
 
       setError("");
       setSuccess("");
 
+      console.log(
+        "Deleting event:",
+        `${API_URL}/${eventId}`
+      );
+
       await axios.delete(
         `${API_URL}/${eventId}`
       );
 
-      setEvents((previousEvents) =>
-        previousEvents.filter(
-          (event) => event.id !== eventId
-        )
+      setEvents(
+        (previousEvents) =>
+          previousEvents.filter(
+            (event) =>
+              event.id !== eventId
+          )
       );
 
       if (editingId === eventId) {
+
         setForm({
           ...EMPTY_FORM,
         });
@@ -433,7 +572,9 @@ function AdminEvents() {
       setTimeout(() => {
         setSuccess("");
       }, 3000);
+
     } catch (error) {
+
       console.error(
         "Error deleting event:",
         error
@@ -445,9 +586,13 @@ function AdminEvents() {
           "Unable to delete event."
         )
       );
+
     } finally {
+
       setDeleting(null);
+
     }
+
   };
 
   // =========================================================
@@ -455,8 +600,11 @@ function AdminEvents() {
   // =========================================================
 
   if (loading) {
+
     return (
+
       <div className="admin-page-message">
+
         <div className="admin-loading-icon">
           ⏳
         </div>
@@ -466,8 +614,9 @@ function AdminEvents() {
         </h2>
 
         <p>
-          Please wait while events are loaded.
+          Connecting to the TicketBook backend...
         </p>
+
       </div>
     );
   }
@@ -477,6 +626,7 @@ function AdminEvents() {
   // =========================================================
 
   return (
+
     <div className="admin-events-page">
 
       {/* =====================================================
@@ -486,6 +636,7 @@ function AdminEvents() {
       <div className="admin-page-header">
 
         <div>
+
           <h1>
             Event Management
           </h1>
@@ -493,13 +644,17 @@ function AdminEvents() {
           <p>
             Create, update and manage TicketBook events.
           </p>
+
         </div>
 
         <div className="admin-page-count">
+
           {events.length}{" "}
+
           {events.length === 1
             ? "Event"
             : "Events"}
+
         </div>
 
       </div>
@@ -509,6 +664,7 @@ function AdminEvents() {
       ===================================================== */}
 
       {error && (
+
         <div className="admin-dashboard-error">
 
           <span>
@@ -521,7 +677,9 @@ function AdminEvents() {
 
           <button
             type="button"
-            onClick={() => setError("")}
+            onClick={() =>
+              setError("")
+            }
             aria-label="Close error"
           >
             ×
@@ -535,6 +693,7 @@ function AdminEvents() {
       ===================================================== */}
 
       {success && (
+
         <div className="admin-success-message">
 
           <span>
@@ -547,8 +706,10 @@ function AdminEvents() {
 
           <button
             type="button"
-            onClick={() => setSuccess("")}
-            aria-label="Close success"
+            onClick={() =>
+              setSuccess("")
+            }
+            aria-label="Close success message"
           >
             ×
           </button>
@@ -565,17 +726,23 @@ function AdminEvents() {
         <div className="admin-section-header">
 
           <div>
+
             <h2>
+
               {editingId !== null
                 ? "Edit Event"
                 : "Create New Event"}
+
             </h2>
 
             <p>
+
               {editingId !== null
                 ? "Update the event information below."
                 : "Add a new event to TicketBook."}
+
             </p>
+
           </div>
 
         </div>
@@ -714,14 +881,17 @@ function AdminEvents() {
               className="admin-primary-button"
               disabled={saving}
             >
+
               {saving
                 ? "Saving..."
                 : editingId !== null
                   ? "Update Event"
                   : "Create Event"}
+
             </button>
 
             {editingId !== null && (
+
               <button
                 type="button"
                 className="admin-secondary-button"
@@ -730,6 +900,7 @@ function AdminEvents() {
               >
                 Cancel
               </button>
+
             )}
 
           </div>
@@ -747,6 +918,7 @@ function AdminEvents() {
         <div className="admin-section-header">
 
           <div>
+
             <h2>
               All Events
             </h2>
@@ -754,6 +926,7 @@ function AdminEvents() {
             <p>
               Manage your existing TicketBook events.
             </p>
+
           </div>
 
           <button
@@ -762,9 +935,11 @@ function AdminEvents() {
             onClick={loadEvents}
             disabled={refreshing}
           >
+
             {refreshing
               ? "↻ Refreshing..."
               : "↻ Refresh"}
+
           </button>
 
         </div>
@@ -822,8 +997,10 @@ function AdminEvents() {
                   </h3>
 
                   <span className="admin-event-category">
+
                     {event.category ||
                       "General"}
+
                   </span>
 
                   <p>
@@ -831,10 +1008,13 @@ function AdminEvents() {
                   </p>
 
                   <p>
+
                     🕐{" "}
+
                     {event.time
                       ? event.time.substring(0, 5)
                       : "-"}
+
                   </p>
 
                   <p>
@@ -842,12 +1022,14 @@ function AdminEvents() {
                   </p>
 
                   <strong>
+
                     ₹
                     {Number(
                       event.ticketPrice || 0
                     ).toLocaleString(
                       "en-IN"
                     )}
+
                   </strong>
 
                 </div>
@@ -881,9 +1063,11 @@ function AdminEvents() {
                       saving
                     }
                   >
+
                     {deleting === event.id
                       ? "Deleting..."
                       : "Delete"}
+
                   </button>
 
                 </div>

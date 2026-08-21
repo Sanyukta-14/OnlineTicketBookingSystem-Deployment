@@ -1,8 +1,29 @@
 import { useEffect, useState } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import {
+  useSearchParams,
+  useNavigate,
+} from "react-router-dom";
 import axios from "axios";
 import "../styles/Booking.css";
 
+// =========================================================
+// BACKEND API
+// =========================================================
+//
+// Docker configuration:
+//
+// Frontend:
+// http://localhost:3000
+//
+// Backend:
+// http://localhost:8081
+//
+// Docker internally:
+// 8081 -> 8080
+//
+// =========================================================
+
+const API_BASE_URL = "http://localhost:8081";
 
 function Booking() {
   const [searchParams] = useSearchParams();
@@ -12,22 +33,36 @@ function Booking() {
   // GET DATA FROM URL
   // =========================================================
 
-  const eventId = searchParams.get("eventId");
-  const seatsParam = searchParams.get("seats") || "";
+  const eventId =
+    searchParams.get("eventId");
+
+  const seatsParam =
+    searchParams.get("seats") || "";
 
   // =========================================================
   // STATES
   // =========================================================
 
-  const [event, setEvent] = useState(null);
-  const [seats, setSeats] = useState([]);
-  const [loggedInUser, setLoggedInUser] = useState(null);
+  const [event, setEvent] =
+    useState(null);
 
-  const [loading, setLoading] = useState(true);
-  const [booking, setBooking] = useState(false);
+  const [seats, setSeats] =
+    useState([]);
 
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [loggedInUser, setLoggedInUser] =
+    useState(null);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const [booking, setBooking] =
+    useState(false);
+
+  const [message, setMessage] =
+    useState("");
+
+  const [error, setError] =
+    useState("");
 
   // =========================================================
   // GET SEAT IDS FROM URL
@@ -40,7 +75,9 @@ function Booking() {
 
     return seatsParam
       .split(",")
-      .map((id) => Number(id.trim()))
+      .map((id) =>
+        Number(id.trim())
+      )
       .filter(
         (id) =>
           Number.isInteger(id) &&
@@ -54,7 +91,9 @@ function Booking() {
 
   const getLoggedInUser = () => {
     const savedUser =
-      localStorage.getItem("loggedInUser");
+      localStorage.getItem(
+        "loggedInUser"
+      );
 
     if (!savedUser) {
       return null;
@@ -62,10 +101,10 @@ function Booking() {
 
     try {
       return JSON.parse(savedUser);
-    } catch (error) {
+    } catch (err) {
       console.error(
         "Invalid logged-in user:",
-        error
+        err
       );
 
       localStorage.removeItem(
@@ -83,169 +122,191 @@ function Booking() {
   useEffect(() => {
     let isMounted = true;
 
-    const loadBookingData = async () => {
-      try {
-        // -----------------------------------------------------
-        // CHECK LOGIN
-        // -----------------------------------------------------
+    const loadBookingData =
+      async () => {
+        try {
+          // -------------------------------------------------
+          // CHECK LOGIN
+          // -------------------------------------------------
 
-        const user =
-          getLoggedInUser();
+          const user =
+            getLoggedInUser();
 
-        if (!user?.id) {
-          navigate("/login");
-          return;
-        }
-
-        if (isMounted) {
-          setLoggedInUser(user);
-        }
-
-        // -----------------------------------------------------
-        // CHECK EVENT
-        // -----------------------------------------------------
-
-        if (!eventId) {
-          if (isMounted) {
-            setError(
-              "Event information is missing."
-            );
+          if (!user?.id) {
+            navigate("/login");
+            return;
           }
 
-          return;
-        }
+          if (isMounted) {
+            setLoggedInUser(user);
+          }
 
-        // -----------------------------------------------------
-        // GET EVENT
-        // -----------------------------------------------------
+          // -------------------------------------------------
+          // CHECK EVENT ID
+          // -------------------------------------------------
 
-        const eventResponse =
-          await axios.get(
-            `http://localhost:8080/events/${eventId}`
+          if (!eventId) {
+            if (isMounted) {
+              setError(
+                "Event information is missing."
+              );
+            }
+
+            return;
+          }
+
+          // -------------------------------------------------
+          // GET EVENT
+          // -------------------------------------------------
+
+          console.log(
+            `Loading event from: ${API_BASE_URL}/events/${eventId}`
           );
 
-        // -----------------------------------------------------
-        // GET SEAT IDS
-        // -----------------------------------------------------
+          const eventResponse =
+            await axios.get(
+              `${API_BASE_URL}/events/${eventId}`
+            );
 
-        const seatIds =
-          getSeatIds();
+          console.log(
+            "Event loaded successfully:",
+            eventResponse.data
+          );
 
-        // -----------------------------------------------------
-        // CHECK SEATS
-        // -----------------------------------------------------
+          // -------------------------------------------------
+          // GET SEAT IDS
+          // -------------------------------------------------
 
-        if (seatIds.length === 0) {
+          const seatIds =
+            getSeatIds();
+
+          // -------------------------------------------------
+          // CHECK SEATS
+          // -------------------------------------------------
+
+          if (seatIds.length === 0) {
+            if (isMounted) {
+              setEvent(
+                eventResponse.data
+              );
+
+              setSeats([]);
+
+              setError(
+                "No seats have been selected."
+              );
+            }
+
+            return;
+          }
+
+          // -------------------------------------------------
+          // GET SELECTED SEATS
+          // -------------------------------------------------
+
+          const seatRequests =
+            seatIds.map(
+              (seatId) =>
+                axios.get(
+                  `${API_BASE_URL}/seats/${seatId}`
+                )
+            );
+
+          const seatResponses =
+            await Promise.all(
+              seatRequests
+            );
+
+          const loadedSeats =
+            seatResponses.map(
+              (response) =>
+                response.data
+            );
+
+          console.log(
+            "Selected seats loaded:",
+            loadedSeats
+          );
+
+          // -------------------------------------------------
+          // UPDATE STATE
+          // -------------------------------------------------
+
           if (isMounted) {
             setEvent(
               eventResponse.data
             );
 
-            setSeats([]);
-
-            setError(
-              "No seats have been selected."
+            setSeats(
+              loadedSeats
             );
           }
-
-          return;
-        }
-
-        // -----------------------------------------------------
-        // GET SELECTED SEATS
-        // -----------------------------------------------------
-
-        const seatRequests =
-          seatIds.map((seatId) =>
-            axios.get(
-              `http://localhost:8080/seats/${seatId}`
-            )
+        } catch (err) {
+          console.error(
+            "Error loading booking data:",
+            err
           );
 
-        const seatResponses =
-          await Promise.all(
-            seatRequests
-          );
+          if (isMounted) {
+            let errorMessage =
+              "Unable to load booking details.";
 
-        const loadedSeats =
-          seatResponses.map(
-            (response) =>
-              response.data
-          );
+            // ---------------------------------------------
+            // BACKEND RESPONSE ERROR
+            // ---------------------------------------------
 
-        // -----------------------------------------------------
-        // UPDATE STATE
-        // -----------------------------------------------------
-
-        if (isMounted) {
-          setEvent(
-            eventResponse.data
-          );
-
-          setSeats(
-            loadedSeats
-          );
-        }
-
-      } catch (err) {
-        console.error(
-          "Error loading booking data:",
-          err
-        );
-
-        if (isMounted) {
-          let errorMessage =
-            "Unable to load booking details.";
-
-          if (err.response?.data) {
-
-            if (
-              typeof err.response.data ===
-              "string"
-            ) {
-              errorMessage =
-                err.response.data;
-
-            } else if (
-              err.response.data?.message
-            ) {
-              errorMessage =
-                err.response.data.message;
-
-            } else if (
-              err.response.data?.error
-            ) {
-              errorMessage =
-                err.response.data.error;
+            if (err.response?.data) {
+              if (
+                typeof err.response.data ===
+                "string"
+              ) {
+                errorMessage =
+                  err.response.data;
+              } else if (
+                err.response.data
+                  ?.message
+              ) {
+                errorMessage =
+                  err.response.data.message;
+              } else if (
+                err.response.data
+                  ?.error
+              ) {
+                errorMessage =
+                  err.response.data.error;
+              }
             }
 
-          } else if (err.request) {
+            // ---------------------------------------------
+            // NETWORK ERROR
+            // ---------------------------------------------
 
-            errorMessage =
-              "Unable to connect to the backend server. Please make sure Spring Boot is running.";
+            else if (err.request) {
+              errorMessage =
+                "Unable to connect to the backend server. Please make sure Docker and the Spring Boot backend are running.";
+            }
+
+            setError(
+              errorMessage
+            );
           }
-
-          setError(
-            errorMessage
-          );
+        } finally {
+          if (isMounted) {
+            setLoading(false);
+          }
         }
-
-      } finally {
-
-        if (isMounted) {
-          setLoading(false);
-        }
-
-      }
-    };
+      };
 
     loadBookingData();
 
     return () => {
       isMounted = false;
     };
-
-  }, [eventId, seatsParam, navigate]);
+  }, [
+    eventId,
+    seatsParam,
+    navigate,
+  ]);
 
   // =========================================================
   // PRICE CALCULATION
@@ -266,7 +327,6 @@ function Booking() {
 
   const handleConfirmBooking =
     async () => {
-
       setError("");
       setMessage("");
 
@@ -275,7 +335,6 @@ function Booking() {
       // -----------------------------------------------------
 
       if (!loggedInUser?.id) {
-
         setError(
           "Please login before booking."
         );
@@ -290,7 +349,6 @@ function Booking() {
       // -----------------------------------------------------
 
       if (!eventId) {
-
         setError(
           "Event information is missing."
         );
@@ -303,7 +361,6 @@ function Booking() {
       // -----------------------------------------------------
 
       if (seats.length === 0) {
-
         setError(
           "Please select at least one seat."
         );
@@ -319,7 +376,6 @@ function Booking() {
         getSeatIds();
 
       if (seatIds.length === 0) {
-
         setError(
           "No valid seats selected."
         );
@@ -332,8 +388,22 @@ function Booking() {
       // -----------------------------------------------------
 
       try {
-
         setBooking(true);
+
+        console.log(
+          "Creating booking...",
+          {
+            userId:
+              Number(
+                loggedInUser.id
+              ),
+
+            eventId:
+              Number(eventId),
+
+            seatIds,
+          }
+        );
 
         // ---------------------------------------------------
         // CREATE BOOKING
@@ -341,7 +411,7 @@ function Booking() {
 
         const response =
           await axios.post(
-            "http://localhost:8080/bookings",
+            `${API_BASE_URL}/bookings`,
             seatIds,
             {
               params: {
@@ -381,9 +451,7 @@ function Booking() {
         setTimeout(() => {
           navigate("/bookings");
         }, 1500);
-
       } catch (err) {
-
         console.error(
           "Booking error:",
           err
@@ -397,44 +465,41 @@ function Booking() {
         // ---------------------------------------------------
 
         if (err.response?.data) {
-
           if (
             typeof err.response.data ===
             "string"
           ) {
-
             errorMessage =
               err.response.data;
-
           } else if (
-            err.response.data?.message
+            err.response.data
+              ?.message
           ) {
-
             errorMessage =
               err.response.data.message;
-
           } else if (
-            err.response.data?.error
+            err.response.data
+              ?.error
           ) {
-
             errorMessage =
               err.response.data.error;
           }
+        }
 
-        } else if (err.request) {
+        // ---------------------------------------------------
+        // NETWORK ERROR
+        // ---------------------------------------------------
 
+        else if (err.request) {
           errorMessage =
-            "Unable to connect to the backend server. Please make sure Spring Boot is running.";
+            "Unable to connect to the backend server. Please make sure Docker and the Spring Boot backend are running.";
         }
 
         setError(
           errorMessage
         );
-
       } finally {
-
         setBooking(false);
-
       }
     };
 
@@ -443,17 +508,12 @@ function Booking() {
   // =========================================================
 
   const handleBack = () => {
-
     if (eventId) {
-
       navigate(
         `/events/${eventId}/seats`
       );
-
     } else {
-
       navigate("/events");
-
     }
   };
 
@@ -462,17 +522,17 @@ function Booking() {
   // =========================================================
 
   if (loading) {
-
     return (
-
       <div className="page-message">
-
         <h2>
           Loading booking details...
         </h2>
 
+        <p>
+          Please wait while we
+          prepare your booking.
+        </p>
       </div>
-
     );
   }
 
@@ -481,7 +541,6 @@ function Booking() {
   // =========================================================
 
   return (
-
     <div className="booking-page">
 
       <div className="booking-card">
@@ -499,7 +558,6 @@ function Booking() {
           ← Back
         </button>
 
-
         {/* =================================================
             TITLE
         ================================================= */}
@@ -508,39 +566,31 @@ function Booking() {
           Confirm Your Booking
         </h1>
 
-
         {/* =================================================
             ERROR
         ================================================= */}
 
         {error && (
-
           <div className="booking-error">
             {error}
           </div>
-
         )}
-
 
         {/* =================================================
             SUCCESS
         ================================================= */}
 
         {message && (
-
           <div className="booking-success">
             {message}
           </div>
-
         )}
-
 
         {/* =================================================
             EVENT DETAILS
         ================================================= */}
 
         {event && (
-
           <div className="booking-event">
 
             <h2>
@@ -549,59 +599,49 @@ function Booking() {
             </h2>
 
             {event.date && (
-
               <p>
                 📅 {event.date}
               </p>
-
             )}
 
             {event.time && (
-
               <p>
                 🕐 {event.time}
               </p>
-
             )}
 
             {event.venue && (
-
               <p>
                 📍 {event.venue}
               </p>
-
             )}
 
             {event.category && (
-
               <p>
                 🎭 {event.category}
               </p>
-
             )}
 
             <p>
               💰 Ticket Price: ₹
-              {pricePerSeat.toFixed(2)}
+              {pricePerSeat.toFixed(
+                2
+              )}
             </p>
 
           </div>
-
         )}
-
 
         {/* =================================================
             LOGGED-IN USER
         ================================================= */}
 
         {loggedInUser && (
-
           <div className="booking-section">
 
             <h3>
               Booking For
             </h3>
-
 
             <div className="logged-in-user">
 
@@ -613,32 +653,24 @@ function Booking() {
                 </strong>
               </p>
 
-
               {loggedInUser.email && (
-
                 <p>
                   📧{" "}
                   {loggedInUser.email}
                 </p>
-
               )}
 
-
               {loggedInUser.phone && (
-
                 <p>
                   📱{" "}
                   {loggedInUser.phone}
                 </p>
-
               )}
 
             </div>
 
           </div>
-
         )}
-
 
         {/* =================================================
             SELECTED SEATS
@@ -650,14 +682,12 @@ function Booking() {
             Selected Seats
           </h3>
 
-
           {seats.length > 0 ? (
 
             <div className="selected-seat-list">
 
               {seats.map(
                 (seat) => (
-
                   <span
                     key={seat.id}
                     className="selected-seat-item"
@@ -665,7 +695,6 @@ function Booking() {
                     {seat.seatNumber ||
                       `Seat ${seat.id}`}
                   </span>
-
                 )
               )}
 
@@ -681,7 +710,6 @@ function Booking() {
 
         </div>
 
-
         {/* =================================================
             BOOKING SUMMARY
         ================================================= */}
@@ -694,31 +722,29 @@ function Booking() {
             <strong>
               {seats.length}
             </strong>
-
           </p>
-
 
           <p>
             Price per Seat:{" "}
 
             <strong>
               ₹
-              {pricePerSeat.toFixed(2)}
+              {pricePerSeat.toFixed(
+                2
+              )}
             </strong>
-
           </p>
-
 
           <h2>
             Total Amount:{" "}
 
             ₹
-            {totalAmount.toFixed(2)}
-
+            {totalAmount.toFixed(
+              2
+            )}
           </h2>
 
         </div>
-
 
         {/* =================================================
             CONFIRM BUTTON
@@ -737,17 +763,14 @@ function Booking() {
             !!message
           }
         >
-
           {booking
             ? "Confirming Booking..."
             : "Confirm Booking"}
-
         </button>
 
       </div>
 
     </div>
-
   );
 }
 

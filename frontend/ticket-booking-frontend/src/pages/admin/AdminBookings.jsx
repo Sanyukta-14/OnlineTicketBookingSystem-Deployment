@@ -4,9 +4,12 @@ import "../../styles/AdminBookings.css";
 
 // =========================================================
 // API URL
+// IMPORTANT:
+// Docker maps:
+// localhost:8081 -> backend container port 8080
 // =========================================================
 
-const API_URL = "http://localhost:8080/bookings";
+const API_URL = "http://localhost:8081/bookings";
 
 // =========================================================
 // ADMIN BOOKINGS
@@ -62,7 +65,7 @@ function AdminBookings() {
 
       return (
         "Unable to connect to the backend server. " +
-        "Make sure Spring Boot is running on port 8080."
+        "Make sure Docker is running and the backend is available on port 8081."
       );
     }
 
@@ -72,9 +75,6 @@ function AdminBookings() {
 
   // =========================================================
   // LOAD BOOKINGS
-  //
-  // Used by Refresh button.
-  // Initial loading is handled separately inside useEffect.
   // =========================================================
 
   const loadBookings = useCallback(async () => {
@@ -91,9 +91,10 @@ function AdminBookings() {
       const response = await axios.get(API_URL);
 
 
-      const data = Array.isArray(response.data)
-        ? response.data
-        : [];
+      const data =
+        Array.isArray(response.data)
+          ? response.data
+          : [];
 
 
       setBookings(data);
@@ -107,6 +108,7 @@ function AdminBookings() {
       setTimeout(() => {
         setSuccess("");
       }, 3000);
+
 
     } catch (error) {
 
@@ -123,6 +125,7 @@ function AdminBookings() {
         )
       );
 
+
     } finally {
 
       setRefreshing(false);
@@ -134,10 +137,6 @@ function AdminBookings() {
 
   // =========================================================
   // INITIAL LOAD
-  //
-  // IMPORTANT:
-  // The API request is directly inside useEffect.
-  // We do NOT call loadBookings() here.
   // =========================================================
 
   useEffect(() => {
@@ -148,6 +147,11 @@ function AdminBookings() {
     const fetchBookings = async () => {
 
       try {
+
+        setLoading(true);
+
+        setError("");
+
 
         const response =
           await axios.get(API_URL);
@@ -191,9 +195,7 @@ function AdminBookings() {
       } finally {
 
         if (!cancelled) {
-
           setLoading(false);
-
         }
 
       }
@@ -218,6 +220,16 @@ function AdminBookings() {
   // =========================================================
 
   const handleDeleteBooking = async (bookingId) => {
+
+    if (!bookingId) {
+
+      setError(
+        "Invalid booking ID."
+      );
+
+      return;
+    }
+
 
     const confirmDelete =
       window.confirm(
@@ -256,6 +268,10 @@ function AdminBookings() {
           )
       );
 
+
+      // -----------------------------------------------------
+      // SUCCESS MESSAGE
+      // -----------------------------------------------------
 
       setSuccess(
         "Booking deleted successfully."
@@ -343,7 +359,9 @@ function AdminBookings() {
 
 
       const bookingId =
-        String(booking.id || "");
+        String(
+          booking.id || ""
+        );
 
 
       const status =
@@ -617,9 +635,7 @@ function AdminBookings() {
       <section className="admin-booking-summary">
 
 
-        {/* ===================================================
-            TOTAL BOOKINGS
-        =================================================== */}
+        {/* TOTAL BOOKINGS */}
 
         <div className="admin-stat-card">
 
@@ -646,9 +662,7 @@ function AdminBookings() {
         </div>
 
 
-        {/* ===================================================
-            TOTAL TICKETS
-        =================================================== */}
+        {/* TOTAL TICKETS */}
 
         <div className="admin-stat-card">
 
@@ -675,9 +689,7 @@ function AdminBookings() {
         </div>
 
 
-        {/* ===================================================
-            CONFIRMED BOOKINGS
-        =================================================== */}
+        {/* CONFIRMED BOOKINGS */}
 
         <div className="admin-stat-card">
 
@@ -704,9 +716,7 @@ function AdminBookings() {
         </div>
 
 
-        {/* ===================================================
-            TOTAL REVENUE
-        =================================================== */}
+        {/* TOTAL REVENUE */}
 
         <div className="admin-stat-card">
 
@@ -745,9 +755,7 @@ function AdminBookings() {
       <section className="admin-bookings-section">
 
 
-        {/* ===================================================
-            SECTION HEADER
-        =================================================== */}
+        {/* SECTION HEADER */}
 
         <div className="admin-section-header">
 
@@ -772,9 +780,7 @@ function AdminBookings() {
           </div>
 
 
-          {/* =================================================
-              SEARCH
-          ================================================= */}
+          {/* SEARCH */}
 
           <div className="admin-bookings-search">
 
@@ -811,50 +817,51 @@ function AdminBookings() {
         </div>
 
 
-        {/* ===================================================
-            SEARCH RESULT
-        =================================================== */}
+        {/* SEARCH RESULT */}
 
-        {searchText &&
-          filteredBookings.length > 0 && (
+        {searchText && (
 
-            <div className="admin-search-result">
+          <div className="admin-search-result">
 
-              Found{" "}
+            Found{" "}
 
-              <strong>
-                {filteredBookings.length}
-              </strong>
+            <strong>
+              {filteredBookings.length}
+            </strong>
 
-              {" "}of{" "}
+            {" "}of{" "}
 
-              <strong>
-                {totalBookings}
-              </strong>
+            <strong>
+              {totalBookings}
+            </strong>
 
-              {" "}bookings.
+            {" "}bookings.
 
-            </div>
+          </div>
 
-          )}
+        )}
 
 
-        {/* ===================================================
-            NO BOOKINGS
-        =================================================== */}
+        {/* NO BOOKINGS */}
 
         {filteredBookings.length === 0 ? (
 
           <div className="admin-empty-state">
 
             <div className="admin-empty-icon">
+
               {searchText
                 ? "🔍"
                 : "📋"}
+
             </div>
 
             <h2>
-              No Bookings Found
+
+              {searchText
+                ? "No Bookings Found"
+                : "No Bookings Yet"}
+
             </h2>
 
             <p>
@@ -988,10 +995,7 @@ function AdminBookings() {
                       }
                     >
 
-
-                      {/* ===================================
-                          ID
-                      =================================== */}
+                      {/* ID */}
 
                       <td>
 
@@ -1002,9 +1006,7 @@ function AdminBookings() {
                       </td>
 
 
-                      {/* ===================================
-                          USER
-                      =================================== */}
+                      {/* USER */}
 
                       <td>
 
@@ -1012,7 +1014,7 @@ function AdminBookings() {
 
                           <div className="admin-table-avatar">
 
-                            {userName
+                            {String(userName)
                               .charAt(0)
                               .toUpperCase()}
 
@@ -1039,9 +1041,7 @@ function AdminBookings() {
                       </td>
 
 
-                      {/* ===================================
-                          EVENT
-                      =================================== */}
+                      {/* EVENT */}
 
                       <td>
 
@@ -1064,9 +1064,7 @@ function AdminBookings() {
                       </td>
 
 
-                      {/* ===================================
-                          TICKETS
-                      =================================== */}
+                      {/* TICKETS */}
 
                       <td>
 
@@ -1085,9 +1083,7 @@ function AdminBookings() {
                       </td>
 
 
-                      {/* ===================================
-                          AMOUNT
-                      =================================== */}
+                      {/* AMOUNT */}
 
                       <td>
 
@@ -1105,9 +1101,7 @@ function AdminBookings() {
                       </td>
 
 
-                      {/* ===================================
-                          STATUS
-                      =================================== */}
+                      {/* STATUS */}
 
                       <td>
 
@@ -1126,9 +1120,7 @@ function AdminBookings() {
                       </td>
 
 
-                      {/* ===================================
-                          ACTION
-                      =================================== */}
+                      {/* ACTION */}
 
                       <td>
 
@@ -1172,6 +1164,7 @@ function AdminBookings() {
     </div>
 
   );
+
 }
 
 

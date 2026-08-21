@@ -1,21 +1,43 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
+
 import "../../styles/AdminProfile.css";
 
-const API_BASE_URL = "http://localhost:8080";
+/* =========================================================
+   API CONFIGURATION
+   =========================================================
+
+   Docker configuration:
+
+   Browser
+      ↓
+   localhost:8081
+      ↓
+   Docker backend
+      ↓
+   Spring Boot :8080
+
+   IMPORTANT:
+   React/browser MUST use 8081.
+   Do NOT use localhost:8080 here.
+   ========================================================= */
+
+const API_BASE_URL = "http://localhost:8081";
 
 const ADMIN_STORAGE_KEY = "loggedInAdmin";
 
+/* =========================================================
+   ADMIN PROFILE
+   ========================================================= */
+
 function AdminProfile() {
-
   const { userId: routeUserId } = useParams();
-
   const navigate = useNavigate();
 
-  // =========================================================
-  // STATES
-  // =========================================================
+  /* =======================================================
+     STATE
+     ======================================================= */
 
   const [admin, setAdmin] = useState(null);
 
@@ -35,35 +57,24 @@ function AdminProfile() {
 
   const [error, setError] = useState("");
 
-
-  // =========================================================
-  // GET ADMIN SESSION
-  // =========================================================
+  /* =======================================================
+     GET ADMIN SESSION
+     ======================================================= */
 
   const getAdminSession = () => {
-
-    const savedAdmin =
-      localStorage.getItem(
-        ADMIN_STORAGE_KEY
-      );
+    const savedAdmin = localStorage.getItem(
+      ADMIN_STORAGE_KEY
+    );
 
     if (!savedAdmin) {
       return null;
     }
 
     try {
+      const parsedAdmin = JSON.parse(savedAdmin);
 
-      const parsedAdmin =
-        JSON.parse(savedAdmin);
-
-      if (
-        !parsedAdmin ||
-        !parsedAdmin.id
-      ) {
-        localStorage.removeItem(
-          ADMIN_STORAGE_KEY
-        );
-
+      if (!parsedAdmin || !parsedAdmin.id) {
+        localStorage.removeItem(ADMIN_STORAGE_KEY);
         return null;
       }
 
@@ -72,16 +83,12 @@ function AdminProfile() {
         parsedAdmin.userRole ||
         "";
 
-      if (
-        String(role)
-          .trim()
-          .toUpperCase() !== "ADMIN"
-      ) {
+      const normalizedRole = String(role)
+        .trim()
+        .toUpperCase();
 
-        localStorage.removeItem(
-          ADMIN_STORAGE_KEY
-        );
-
+      if (normalizedRole !== "ADMIN") {
+        localStorage.removeItem(ADMIN_STORAGE_KEY);
         return null;
       }
 
@@ -89,120 +96,198 @@ function AdminProfile() {
         ...parsedAdmin,
         role: "ADMIN",
       };
-
     } catch (storageError) {
-
       console.error(
         "Invalid admin session:",
         storageError
       );
 
-      localStorage.removeItem(
-        ADMIN_STORAGE_KEY
-      );
+      localStorage.removeItem(ADMIN_STORAGE_KEY);
 
       return null;
     }
   };
 
+  /* =======================================================
+     GET ERROR MESSAGE
+     ======================================================= */
 
-  // =========================================================
-  // LOAD ADMIN PROFILE
-  // =========================================================
+  const getErrorMessage = (requestError, fallback) => {
+    if (requestError?.response) {
+      const status = requestError.response.status;
+
+      const data = requestError.response.data;
+
+      console.error("Backend status:", status);
+
+      console.error("Backend response:", data);
+
+      if (
+        typeof data === "string" &&
+        data.trim()
+      ) {
+        return data;
+      }
+
+      if (
+        data &&
+        typeof data === "object"
+      ) {
+        if (data.message) {
+          return data.message;
+        }
+
+        if (data.error) {
+          return data.error;
+        }
+
+        if (data.details) {
+          return data.details;
+        }
+      }
+
+      switch (status) {
+        case 400:
+          return "Invalid admin profile information.";
+
+        case 401:
+          return "Admin authentication is required.";
+
+        case 403:
+          return "Access denied. Administrator permission is required.";
+
+        case 404:
+          return "Admin profile was not found.";
+
+        case 409:
+          return "This email address is already being used.";
+
+        case 500:
+          return "Server error. Please check the Spring Boot backend.";
+
+        default:
+          return fallback;
+      }
+    }
+
+    if (requestError?.request) {
+      return (
+        "Unable to connect to the Spring Boot backend. " +
+        "Please make sure Docker and the backend are running on port 8081."
+      );
+    }
+
+    return fallback;
+  };
+
+  /* =======================================================
+     LOAD ADMIN PROFILE
+     ======================================================= */
 
   useEffect(() => {
-
     let mounted = true;
 
+    const controller = new AbortController();
+
     const loadAdminProfile = async () => {
-
       try {
-
         setLoading(true);
-
         setError("");
-
         setMessage("");
 
+        /* ===============================================
+           GET ADMIN SESSION
+           =============================================== */
 
-        // ===================================================
-        // GET ADMIN FROM LOCAL STORAGE
-        // ===================================================
-
-        const loggedInAdmin =
-          getAdminSession();
-
+        const loggedInAdmin = getAdminSession();
 
         if (!loggedInAdmin) {
-
-          if (mounted) {
-
-            setAdmin(null);
-
-            setError(
-              "Admin session is missing. Please login again."
-            );
-
-            setLoading(false);
+          if (!mounted) {
+            return;
           }
+
+          setAdmin(null);
+
+          setError(
+            "Admin session is missing. Please login again."
+          );
+
+          setLoading(false);
 
           return;
         }
 
-
-        // ===================================================
-        // DETERMINE ADMIN ID
-        // ===================================================
+        /* ===============================================
+           DETERMINE ADMIN ID
+           =============================================== */
 
         const adminId =
           routeUserId ||
-          loggedInAdmin.id;
-
+          loggedInAdmin.id ||
+          loggedInAdmin.adminId;
 
         if (!adminId) {
-
-          if (mounted) {
-
-            setAdmin(null);
-
-            setError(
-              "Admin ID is missing."
-            );
-
-            setLoading(false);
+          if (!mounted) {
+            return;
           }
+
+          setAdmin(null);
+
+          setError(
+            "Admin ID is missing from the current session."
+          );
+
+          setLoading(false);
 
           return;
         }
 
+        console.log(
+          "========================================"
+        );
 
         console.log(
-          "Loading admin profile for ID:",
+          "LOADING ADMIN PROFILE"
+        );
+
+        console.log(
+          "Admin ID:",
           adminId
         );
 
+        console.log(
+          "API:",
+          `${API_BASE_URL}/users/${adminId}`
+        );
 
-        // ===================================================
-        // GET ADMIN FROM BACKEND
-        // ===================================================
+        console.log(
+          "========================================"
+        );
 
-        const response =
-          await axios.get(
-            `${API_BASE_URL}/users/${adminId}`
-          );
+        /* ===============================================
+           GET ADMIN FROM BACKEND
+           =============================================== */
 
+        const response = await axios.get(
+          `${API_BASE_URL}/users/${adminId}`,
+          {
+            headers: {
+              "Content-Type": "application/json",
+            },
+            timeout: 10000,
+            signal: controller.signal,
+          }
+        );
 
         if (!mounted) {
           return;
         }
 
-
-        // ===================================================
-        // CHECK RESPONSE
-        // ===================================================
+        /* ===============================================
+           RESPONSE VALIDATION
+           =============================================== */
 
         if (!response.data) {
-
           setAdmin(null);
 
           setError(
@@ -212,30 +297,27 @@ function AdminProfile() {
           return;
         }
 
+        const user = response.data;
 
-        const user =
-          response.data;
+        console.log(
+          "Admin profile response:",
+          user
+        );
 
-
-        // ===================================================
-        // CHECK ROLE
-        // ===================================================
+        /* ===============================================
+           CHECK ADMIN ROLE
+           =============================================== */
 
         const role =
           user.role ||
           user.userRole ||
           "";
 
-        const normalizedRole =
-          String(role)
-            .trim()
-            .toUpperCase();
+        const normalizedRole = String(role)
+          .trim()
+          .toUpperCase();
 
-
-        if (
-          normalizedRole !== "ADMIN"
-        ) {
-
+        if (normalizedRole !== "ADMIN") {
           setAdmin(null);
 
           setError(
@@ -245,30 +327,31 @@ function AdminProfile() {
           return;
         }
 
-
-        // ===================================================
-        // NORMALIZE ADMIN
-        // ===================================================
+        /* ===============================================
+           NORMALIZE ADMIN
+           =============================================== */
 
         const normalizedAdmin = {
-
           ...user,
 
           id:
-            user.id ||
+            user.id ??
+            user.userId ??
+            adminId,
+
+          adminId:
+            user.adminId ??
+            user.id ??
             adminId,
 
           role: "ADMIN",
         };
 
+        /* ===============================================
+           UPDATE STATE
+           =============================================== */
 
-        // ===================================================
-        // UPDATE STATE
-        // ===================================================
-
-        setAdmin(
-          normalizedAdmin
-        );
+        setAdmin(normalizedAdmin);
 
         setName(
           normalizedAdmin.name || ""
@@ -282,167 +365,105 @@ function AdminProfile() {
           normalizedAdmin.phone || ""
         );
 
-
-        // ===================================================
-        // UPDATE SESSION
-        // ===================================================
+        /* ===============================================
+           UPDATE LOCAL STORAGE
+           =============================================== */
 
         localStorage.setItem(
           ADMIN_STORAGE_KEY,
-          JSON.stringify(
-            normalizedAdmin
-          )
+          JSON.stringify(normalizedAdmin)
         );
 
+        localStorage.setItem(
+          "adminId",
+          String(normalizedAdmin.id)
+        );
+
+        /* ===============================================
+           NOTIFY APPLICATION
+           =============================================== */
 
         window.dispatchEvent(
-          new Event(
-            "adminAuthChange"
-          )
+          new Event("adminAuthChange")
         );
 
-      } catch (error) {
+        console.log(
+          "Admin profile loaded successfully."
+        );
+      } catch (requestError) {
+        if (
+          requestError?.name ===
+          "CanceledError"
+        ) {
+          return;
+        }
+
+        if (
+          requestError?.code ===
+          "ERR_CANCELED"
+        ) {
+          return;
+        }
 
         console.error(
-          "Error loading admin profile:",
-          error
+          "========================================"
         );
 
+        console.error(
+          "ERROR LOADING ADMIN PROFILE:"
+        );
+
+        console.error(
+          requestError
+        );
+
+        console.error(
+          "========================================"
+        );
 
         if (!mounted) {
           return;
         }
 
-
         setAdmin(null);
 
-
-        // ===================================================
-        // BACKEND ERROR
-        // ===================================================
-
-        if (error.response) {
-
-          const status =
-            error.response.status;
-
-          const data =
-            error.response.data;
-
-
-          if (
-            status === 404
-          ) {
-
-            setError(
-              "Admin profile was not found."
-            );
-
-          } else if (
-            status === 403
-          ) {
-
-            setError(
-              "Access denied. You do not have administrator permission."
-            );
-
-          } else if (
-            typeof data === "string"
-          ) {
-
-            setError(data);
-
-          } else if (
-            data?.message
-          ) {
-
-            setError(
-              data.message
-            );
-
-          } else if (
-            data?.error
-          ) {
-
-            setError(
-              data.error
-            );
-
-          } else if (
-            status >= 500
-          ) {
-
-            setError(
-              "Server error. Please try again."
-            );
-
-          } else {
-
-            setError(
-              "Unable to load admin profile."
-            );
-          }
-
-        // ===================================================
-        // CONNECTION ERROR
-        // ===================================================
-
-        } else if (
-          error.request
-        ) {
-
-          setError(
-            "Unable to connect to the backend server. Make sure Spring Boot is running on port 8080."
-          );
-
-        } else {
-
-          setError(
-            "Something went wrong. Please try again."
-          );
-        }
-
+        setError(
+          getErrorMessage(
+            requestError,
+            "Unable to load admin profile."
+          )
+        );
       } finally {
-
         if (mounted) {
-
           setLoading(false);
         }
       }
     };
 
-
     loadAdminProfile();
 
-
     return () => {
-
       mounted = false;
-    };
 
+      controller.abort();
+    };
   }, [routeUserId]);
 
-
-  // =========================================================
-  // SAVE ADMIN PROFILE
-  // =========================================================
+  /* =======================================================
+     SAVE ADMIN PROFILE
+     ======================================================= */
 
   const handleSave = async () => {
-
     setError("");
-
     setMessage("");
 
+    /* ===============================================
+       VALIDATE NAME
+       =============================================== */
 
-    // =======================================================
-    // NAME
-    // =======================================================
-
-    const cleanName =
-      name.trim();
+    const cleanName = name.trim();
 
     if (!cleanName) {
-
       setError(
         "Name cannot be empty."
       );
@@ -450,16 +471,22 @@ function AdminProfile() {
       return;
     }
 
+    if (cleanName.length < 2) {
+      setError(
+        "Name must contain at least 2 characters."
+      );
 
-    // =======================================================
-    // EMAIL
-    // =======================================================
+      return;
+    }
+
+    /* ===============================================
+       VALIDATE EMAIL
+       =============================================== */
 
     const cleanEmail =
       email.trim().toLowerCase();
 
     if (!cleanEmail) {
-
       setError(
         "Email cannot be empty."
       );
@@ -467,21 +494,10 @@ function AdminProfile() {
       return;
     }
 
-
-    // =======================================================
-    // EMAIL VALIDATION
-    // =======================================================
-
     const emailPattern =
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-
-    if (
-      !emailPattern.test(
-        cleanEmail
-      )
-    ) {
-
+    if (!emailPattern.test(cleanEmail)) {
       setError(
         "Please enter a valid email address."
       );
@@ -489,13 +505,11 @@ function AdminProfile() {
       return;
     }
 
-
-    // =======================================================
-    // ADMIN CHECK
-    // =======================================================
+    /* ===============================================
+       VALIDATE ADMIN
+       =============================================== */
 
     if (!admin || !admin.id) {
-
       setError(
         "Admin profile is not available."
       );
@@ -503,19 +517,42 @@ function AdminProfile() {
       return;
     }
 
-
     try {
-
       setSaving(true);
 
+      console.log(
+        "========================================"
+      );
 
-      // =====================================================
-      // UPDATED ADMIN
-      // =====================================================
+      console.log(
+        "UPDATING ADMIN PROFILE"
+      );
+
+      console.log(
+        "Admin ID:",
+        admin.id
+      );
+
+      console.log(
+        "API:",
+        `${API_BASE_URL}/users/${admin.id}`
+      );
+
+      console.log(
+        "========================================"
+      );
+
+      /* =============================================
+         UPDATED ADMIN DATA
+
+         IMPORTANT:
+         Keep the existing ID and role.
+         ============================================= */
 
       const updatedAdmin = {
-
         ...admin,
+
+        id: admin.id,
 
         name: cleanName,
 
@@ -526,43 +563,44 @@ function AdminProfile() {
         role: "ADMIN",
       };
 
+      /* ===============================================
+         UPDATE BACKEND
+         =============================================== */
 
-      // =====================================================
-      // UPDATE BACKEND
-      // =====================================================
+      const response = await axios.put(
+        `${API_BASE_URL}/users/${admin.id}`,
+        updatedAdmin,
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+          timeout: 10000,
+        }
+      );
 
-      const response =
-        await axios.put(
-          `${API_BASE_URL}/users/${admin.id}`,
-          updatedAdmin
-        );
+      console.log(
+        "Admin update response:",
+        response.data
+      );
 
-
-      // =====================================================
-      // SAVED ADMIN
-      // =====================================================
+      /* ===============================================
+         GET SAVED ADMIN
+         =============================================== */
 
       const savedAdmin =
         response.data ||
         updatedAdmin;
-
-
-      // =====================================================
-      // VERIFY ROLE
-      // =====================================================
 
       const savedRole =
         savedAdmin.role ||
         savedAdmin.userRole ||
         "ADMIN";
 
-
       if (
         String(savedRole)
           .trim()
           .toUpperCase() !== "ADMIN"
       ) {
-
         setError(
           "The server returned an invalid administrator account."
         );
@@ -570,26 +608,28 @@ function AdminProfile() {
         return;
       }
 
-
-      // =====================================================
-      // NORMALIZE
-      // =====================================================
+      /* ===============================================
+         NORMALIZE SAVED ADMIN
+         =============================================== */
 
       const normalizedAdmin = {
-
         ...savedAdmin,
 
         id:
           savedAdmin.id ||
           admin.id,
 
+        adminId:
+          savedAdmin.adminId ||
+          savedAdmin.id ||
+          admin.id,
+
         role: "ADMIN",
       };
 
-
-      // =====================================================
-      // UPDATE STATE
-      // =====================================================
+      /* ===============================================
+         UPDATE STATE
+         =============================================== */
 
       setAdmin(
         normalizedAdmin
@@ -607,43 +647,38 @@ function AdminProfile() {
         normalizedAdmin.phone || ""
       );
 
-
-      // =====================================================
-      // UPDATE ADMIN SESSION
-      // =====================================================
+      /* ===============================================
+         UPDATE SESSION
+         =============================================== */
 
       localStorage.setItem(
         ADMIN_STORAGE_KEY,
-        JSON.stringify(
-          normalizedAdmin
-        )
+        JSON.stringify(normalizedAdmin)
       );
 
+      localStorage.setItem(
+        "adminId",
+        String(normalizedAdmin.id)
+      );
 
-      // =====================================================
-      // REMOVE ADMIN FROM USER SESSION
-      // =====================================================
+      /* ===============================================
+         REMOVE USER SESSION IF IT IS ADMIN
+         =============================================== */
 
       const loggedInUser =
         localStorage.getItem(
           "loggedInUser"
         );
 
-
       if (loggedInUser) {
-
         try {
-
           const currentUser =
-            JSON.parse(
-              loggedInUser
-            );
+            JSON.parse(loggedInUser);
 
           const currentRole =
             currentUser?.role ||
             currentUser?.userRole ||
             "";
-
 
           if (
             String(currentRole)
@@ -651,14 +686,11 @@ function AdminProfile() {
               .toUpperCase() ===
             "ADMIN"
           ) {
-
             localStorage.removeItem(
               "loggedInUser"
             );
           }
-
         } catch (storageError) {
-
           console.error(
             "Unable to validate user session:",
             storageError
@@ -666,131 +698,83 @@ function AdminProfile() {
         }
       }
 
-
-      // =====================================================
-      // EXIT EDIT MODE
-      // =====================================================
+      /* ===============================================
+         EXIT EDIT MODE
+         =============================================== */
 
       setEditing(false);
 
-
-      // =====================================================
-      // SUCCESS
-      // =====================================================
+      /* ===============================================
+         SUCCESS
+         =============================================== */
 
       setMessage(
         "Admin profile updated successfully."
       );
 
-
-      // =====================================================
-      // NOTIFY APP
-      // =====================================================
+      /* ===============================================
+         NOTIFY APP
+         =============================================== */
 
       window.dispatchEvent(
-        new Event(
-          "adminAuthChange"
-        )
+        new Event("adminAuthChange")
       );
-
-    } catch (error) {
+    } catch (requestError) {
+      console.error(
+        "========================================"
+      );
 
       console.error(
-        "Unable to update admin profile:",
-        error
+        "ERROR UPDATING ADMIN PROFILE:"
       );
 
+      console.error(
+        requestError
+      );
 
-      if (error.response) {
+      console.error(
+        "========================================"
+      );
 
-        const status =
-          error.response.status;
-
-        const data =
-          error.response.data;
-
-
-        if (
-          status === 404
-        ) {
-
-          setError(
-            "Admin profile was not found."
-          );
-
-        } else if (
-          status === 400
-        ) {
-
-          setError(
-            "Invalid admin profile information."
-          );
-
-        } else if (
-          typeof data === "string"
-        ) {
-
-          setError(data);
-
-        } else if (
-          data?.message
-        ) {
-
-          setError(
-            data.message
-          );
-
-        } else if (
-          data?.error
-        ) {
-
-          setError(
-            data.error
-          );
-
-        } else if (
-          status >= 500
-        ) {
-
-          setError(
-            "Server error while updating profile."
-          );
-
-        } else {
-
-          setError(
-            "Unable to update admin profile."
-          );
-        }
-
-      } else if (
-        error.request
-      ) {
-
-        setError(
-          "Unable to connect to the backend server. Make sure Spring Boot is running."
-        );
-
-      } else {
-
-        setError(
-          "Something went wrong while updating the profile."
-        );
-      }
-
+      setError(
+        getErrorMessage(
+          requestError,
+          "Unable to update admin profile."
+        )
+      );
     } finally {
-
       setSaving(false);
     }
   };
 
+  /* =======================================================
+     EDIT PROFILE
+     ======================================================= */
 
-  // =========================================================
-  // CANCEL EDIT
-  // =========================================================
+  const handleEdit = () => {
+    setMessage("");
+    setError("");
+
+    setName(
+      admin?.name || ""
+    );
+
+    setEmail(
+      admin?.email || ""
+    );
+
+    setPhone(
+      admin?.phone || ""
+    );
+
+    setEditing(true);
+  };
+
+  /* =======================================================
+     CANCEL EDIT
+     ======================================================= */
 
   const handleCancel = () => {
-
     setName(
       admin?.name || ""
     );
@@ -810,83 +794,46 @@ function AdminProfile() {
     setMessage("");
   };
 
-
-  // =========================================================
-  // EDIT
-  // =========================================================
-
-  const handleEdit = () => {
-
-    setMessage("");
-
-    setError("");
-
-    setName(
-      admin?.name || ""
-    );
-
-    setEmail(
-      admin?.email || ""
-    );
-
-    setPhone(
-      admin?.phone || ""
-    );
-
-    setEditing(true);
-  };
-
-
-  // =========================================================
-  // LOGOUT
-  // =========================================================
+  /* =======================================================
+     LOGOUT
+     ======================================================= */
 
   const handleLogout = () => {
-
     const confirmLogout =
       window.confirm(
         "Are you sure you want to logout?"
       );
 
-
     if (!confirmLogout) {
       return;
     }
-
-
-    // =======================================================
-    // REMOVE ADMIN SESSION
-    // =======================================================
 
     localStorage.removeItem(
       ADMIN_STORAGE_KEY
     );
 
+    localStorage.removeItem(
+      "adminId"
+    );
 
-    // =======================================================
-    // REMOVE ADMIN USER SESSION
-    // =======================================================
+    /* ===============================================
+       REMOVE ADMIN USER SESSION
+       =============================================== */
 
     const loggedInUser =
       localStorage.getItem(
         "loggedInUser"
       );
 
-
     if (loggedInUser) {
-
       try {
-
         const user =
-          JSON.parse(
-            loggedInUser
-          );
+          JSON.parse(loggedInUser);
 
         const role =
           user?.role ||
           user?.userRole ||
           "";
-
 
         if (
           String(role)
@@ -894,36 +841,29 @@ function AdminProfile() {
             .toUpperCase() ===
           "ADMIN"
         ) {
-
           localStorage.removeItem(
             "loggedInUser"
           );
         }
-
-      } catch (error) {
-
+      } catch (storageError) {
         console.error(
           "Unable to validate user session:",
-          error
+          storageError
         );
       }
     }
 
-
-    // =======================================================
-    // NOTIFY APP
-    // =======================================================
+    /* ===============================================
+       NOTIFY APP
+       =============================================== */
 
     window.dispatchEvent(
-      new Event(
-        "adminAuthChange"
-      )
+      new Event("adminAuthChange")
     );
 
-
-    // =======================================================
-    // ADMIN LOGIN
-    // =======================================================
+    /* ===============================================
+       ADMIN LOGIN
+       =============================================== */
 
     navigate(
       "/admin/login",
@@ -933,15 +873,12 @@ function AdminProfile() {
     );
   };
 
-
-  // =========================================================
-  // LOADING
-  // =========================================================
+  /* =======================================================
+     LOADING SCREEN
+     ======================================================= */
 
   if (loading) {
-
     return (
-
       <div className="admin-profile-loading">
 
         <div className="admin-profile-spinner">
@@ -960,15 +897,12 @@ function AdminProfile() {
     );
   }
 
-
-  // =========================================================
-  // ERROR WITHOUT ADMIN
-  // =========================================================
+  /* =======================================================
+     ERROR WITHOUT ADMIN
+     ======================================================= */
 
   if (error && !admin) {
-
     return (
-
       <div className="admin-profile-loading">
 
         <div className="admin-profile-error-icon">
@@ -1002,15 +936,12 @@ function AdminProfile() {
     );
   }
 
-
-  // =========================================================
-  // ADMIN NOT FOUND
-  // =========================================================
+  /* =======================================================
+     ADMIN NOT FOUND
+     ======================================================= */
 
   if (!admin) {
-
     return (
-
       <div className="admin-profile-loading">
 
         <div className="admin-profile-error-icon">
@@ -1045,10 +976,9 @@ function AdminProfile() {
     );
   }
 
-
-  // =========================================================
-  // ADMIN DATA
-  // =========================================================
+  /* =======================================================
+     ADMIN DISPLAY DATA
+     ======================================================= */
 
   const adminName =
     admin.name ||
@@ -1071,13 +1001,11 @@ function AdminProfile() {
       .charAt(0)
       .toUpperCase();
 
-
-  // =========================================================
-  // PAGE
-  // =========================================================
+  /* =======================================================
+     PAGE
+     ======================================================= */
 
   return (
-
     <div className="admin-profile-page">
 
       {/* ===================================================
@@ -1117,7 +1045,6 @@ function AdminProfile() {
         ================================================= */}
 
         {message && (
-
           <div className="admin-profile-success">
 
             <span>
@@ -1137,7 +1064,6 @@ function AdminProfile() {
         ================================================= */}
 
         {error && admin && (
-
           <div className="admin-profile-error">
 
             <span>
@@ -1240,6 +1166,7 @@ function AdminProfile() {
                     }
                     placeholder="Enter your name"
                     disabled={saving}
+                    maxLength={100}
                   />
 
                 ) : (
@@ -1247,6 +1174,7 @@ function AdminProfile() {
                   <div className="admin-profile-value">
                     {adminName}
                   </div>
+
                 )}
 
               </div>
@@ -1272,6 +1200,7 @@ function AdminProfile() {
                     }
                     placeholder="Enter your email"
                     disabled={saving}
+                    maxLength={150}
                   />
 
                 ) : (
@@ -1279,6 +1208,7 @@ function AdminProfile() {
                   <div className="admin-profile-value">
                     {adminEmail}
                   </div>
+
                 )}
 
               </div>
@@ -1296,14 +1226,26 @@ function AdminProfile() {
 
                   <input
                     type="tel"
+                    inputMode="numeric"
                     value={phone}
-                    onChange={(event) =>
-                      setPhone(
-                        event.target.value
-                      )
-                    }
+                    onChange={(event) => {
+
+                      const value =
+                        event.target.value.replace(
+                          /\D/g,
+                          ""
+                        );
+
+                      if (
+                        value.length <= 10
+                      ) {
+                        setPhone(value);
+                      }
+
+                    }}
                     placeholder="Enter your phone"
                     disabled={saving}
+                    maxLength={10}
                   />
 
                 ) : (
@@ -1311,6 +1253,7 @@ function AdminProfile() {
                   <div className="admin-profile-value">
                     {adminPhone}
                   </div>
+
                 )}
 
               </div>
@@ -1327,11 +1270,9 @@ function AdminProfile() {
                 <div className="admin-profile-value">
 
                   <span className="admin-role">
-
                     {String(
                       adminRole
                     ).toUpperCase()}
-
                   </span>
 
                 </div>
@@ -1435,7 +1376,6 @@ function AdminProfile() {
                   ✏️ Edit Profile
                 </button>
 
-
                 <button
                   type="button"
                   className="admin-logout-button"
@@ -1456,13 +1396,10 @@ function AdminProfile() {
                   onClick={handleSave}
                   disabled={saving}
                 >
-
                   {saving
                     ? "Saving..."
                     : "✓ Save Changes"}
-
                 </button>
-
 
                 <button
                   type="button"
@@ -1474,6 +1411,7 @@ function AdminProfile() {
                 </button>
 
               </>
+
             )}
 
           </div>
