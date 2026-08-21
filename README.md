@@ -1,5 +1,3 @@
-<img width="1895" height="858" alt="Screenshot 2026-08-21 151227" src="https://github.com/user-attachments/assets/444d8ada-b21b-4d33-ab4f-e016aab62ff5" /># 🎟️ Online Ticket Booking System
-
 A full-stack **Online Ticket Booking System** built with **React.js, Spring Boot, MySQL, Docker, and Jenkins**.
 
 The system allows users to browse events, select seats, book tickets, manage bookings, and provides administrators with tools to manage users, events, and bookings.
@@ -325,7 +323,7 @@ Sensitive configuration such as database passwords should be stored outside the 
 ## 📸 Screenshots
 
 ### 🏠 Home / Events
-<img width="1889" height="857" alt="Screenshot 2026-08-21 152842" src="https://github.com/user-attachments/assets/d632b481-1c6f-4c85-9237-24409ec737e0" />
+
 <img width="1895" height="858" alt="Screenshot 2026-08-21 151227" src="https://github.com/user-attachments/assets/9363c7d4-d235-489c-94ed-6d5d520a40c0" />
 <img width="1892" height="857" alt="Screenshot 2026-08-21 151348" src="https://github.com/user-attachments/assets/af6034fa-a1ec-4921-9ed6-d59ed91c03f0" />
 <img width="1888" height="862" alt="Screenshot 2026-08-21 151254" src="https://github.com/user-attachments/assets/36034df8-d1d1-4b91-9cfe-86b4ebfd57d3" />
