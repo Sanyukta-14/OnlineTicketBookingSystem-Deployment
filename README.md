@@ -324,7 +324,6 @@ Sensitive configuration such as database passwords should be stored outside the 
 
 ## 📸 Screenshots
 
-```
 ### 🏠 Home / Events
 
 <img width="1895" height="858" alt="Screenshot <img width="1892" height="857" alt="Screenshot 2026-08-21 151348" src="https://github.com/user-attachments/assets/af6034fa-a1ec-4921-9ed6-d59ed91c03f0" />
@@ -365,8 +364,7 @@ Sensitive configuration such as database passwords should be stored outside the 
 ### ⚙️ Jenkins Pipeline
 
 <img width="570" height="668" alt="Screenshot 2026-08-21 152039" src="https://github.com/user-attachments/assets/3f979625-f68f-4dca-b73a-0b74b700d003" />
-```
-```
+
 
 ---
 
