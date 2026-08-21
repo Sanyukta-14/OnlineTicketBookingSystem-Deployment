@@ -325,9 +325,9 @@ Sensitive configuration such as database passwords should be stored outside the 
 ### 🏠 Home / Events
 
 <img width="1895" height="858" alt="Screenshot 2026-08-21 151227" src="https://github.com/user-attachments/assets/9363c7d4-d235-489c-94ed-6d5d520a40c0" />
-<img width="1892" height="857" alt="Screenshot 2026-08-21 151348" src="https://github.com/user-attachments/assets/af6034fa-a1ec-4921-9ed6-d59ed91c03f0" />
 <img width="1888" height="862" alt="Screenshot 2026-08-21 151254" src="https://github.com/user-attachments/assets/36034df8-d1d1-4b91-9cfe-86b4ebfd57d3" />
 <img width="1888" height="861" alt="Screenshot 2026-08-21 151322" src="https://github.com/user-attachments/assets/d4981b91-c9b3-48ec-b721-ed0fdaef75e2" />
+<img width="1892" height="857" alt="Screenshot 2026-08-21 151348" src="https://github.com/user-attachments/assets/af6034fa-a1ec-4921-9ed6-d59ed91c03f0" />
 <img width="1891" height="860" alt="Screenshot 2026-08-21 151407" src="https://github.com/user-attachments/assets/f248bfb0-8f2a-455e-8393-ad64f826ea7b" />
 <img width="1886" height="850" alt="Screenshot 2026-08-21 151440" src="https://github.com/user-attachments/assets/488dd375-cea4-4203-ac3c-e9e687cf0af4" />
 <img width="1886" height="848" alt="Screenshot 2026-08-21 151455" src="https://github.com/user-attachments/assets/064f5f9f-e9ea-42c4-813d-aab883025858" />
